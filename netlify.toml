@@ -3,6 +3,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  # Hosted demo: embedded Postgres kept in memory, loaded from demo-snapshot/pg.tgz. Data resets on restart.
-  PGLITE_DIR = "memory"
-  DEMO_SNAPSHOT = "1"
+
+# NOTE: runtime settings are NOT read from this file. Set these in Netlify (Site settings -> Environment variables):
+#   PGLITE_DIR=memory  DEMO_SNAPSHOT=1  SESSION_SECRET  FIELD_ENCRYPTION_KEY  CRON_SECRET
+# DEMO_SNAPSHOT loads demo-snapshot/pg.tgz into memory (data resets on restart). For real use set DATABASE_URL instead.
