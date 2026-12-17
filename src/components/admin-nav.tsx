@@ -54,8 +54,8 @@ export function AdminNav({ name, role, logout }: { name: string; role: string; l
           <p className="truncate text-sm font-medium">{name}</p>
           <p className="text-xs capitalize text-muted">{role}</p>
         </div>
-        <ThemeToggle />
       </div>
+      <ThemeToggle labelled className="mb-2 w-full" />
       <form action={logout}>
         <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-foreground"><LogOut className="size-4" /> Sign out</button>
       </form>
@@ -66,6 +66,7 @@ export function AdminNav({ name, role, logout }: { name: string; role: string; l
     <>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/90 px-4 py-3 backdrop-blur lg:hidden">
         <span className="flex items-center gap-2 font-display text-lg"><Building2 className="size-5 text-accent" /> PropertyHub</span>
+        <span className="ml-auto mr-2"><ThemeToggle /></span>
         <button aria-label="Open menu" onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-xl border border-border"><Menu className="size-5" /></button>
       </header>
       {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}

@@ -28,6 +28,7 @@ export function PortalNav({ items, name, lang, logout }: { items: Item[]; name: 
   const active = (i: Item) => (i.exact ? path === i.href : path.startsWith(i.href));
   return (
     <>
+      <div className="fixed right-3 top-3 z-40 md:hidden"><ThemeToggle labelled className="shadow-sm" /></div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {items.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn("flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium", active(i) ? "text-accent" : "text-muted")}>
@@ -40,7 +41,7 @@ export function PortalNav({ items, name, lang, logout }: { items: Item[]; name: 
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
           {items.map((i) => <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", active(i) ? "bg-primary text-primary-fg" : "text-foreground/70 hover:bg-surface-2")}><i.icon className="size-4" aria-hidden />{tr(lang, i.key)}</Link>)}
         </nav>
-        <div className="border-t border-border pt-4"><div className="mb-3 flex items-center justify-between"><p className="truncate text-sm font-medium">{name}</p><ThemeToggle /></div>
+        <div className="border-t border-border pt-4"><div className="mb-3 flex items-center justify-between"><p className="truncate text-sm font-medium">{name}</p></div><ThemeToggle labelled className="mb-2 w-full" />
           <form action={logout}><button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2"><LogOut className="size-4" aria-hidden /> {tr(lang, "nav.signout")}</button></form></div>
       </aside>
     </>

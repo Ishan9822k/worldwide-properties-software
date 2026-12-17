@@ -16,7 +16,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         <p className="relative text-xs text-[#fdfbf6]/50">© {new Date().getFullYear()} PropertyHub</p>
       </section>
       <section className="relative flex items-center justify-center px-6 py-12">
-        <div className="absolute right-5 top-5"><ThemeToggle /></div>
+        <div className="absolute right-5 top-5"><ThemeToggle labelled /></div>
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2 font-display text-xl lg:hidden"><Building2 className="size-6 text-accent" /> PropertyHub</div>
           <h1 className="text-3xl font-semibold">{title}</h1>
