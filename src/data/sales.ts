@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { onPaymentRecorded } from "@/lib/notify-events";
+import { getSetting } from "./settings";
 import { getDb, schema, type Executor } from "@/db";
 import { addDays } from "@/lib/format";
 import { splitByPercent } from "@/lib/money";
@@ -42,7 +44,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput) {
     const total = unit.totalPrice - input.discount;
     if (input.tokenAmount < 0 || input.tokenAmount > total) throw new DomainError("Token amount exceeds the price");
 
-    const bookingNo = await nextNumber(tx, `booking-${financialYear()}`, `BK/${financialYear()}/`, 5);
+    const bookingNo = await nextNumber(tx, `booking-${financialYear()}`, `${(await getSetting(tx, "numbering")).booking}/${financialYear()}/`, 5);
     const [booking] = await tx
       .insert(schema.bookings)
       .values({
@@ -115,7 +117,10 @@ export type RecordPaymentInput = {
 /** Idempotent: re-submitting the same idempotencyKey returns the original payment instead of double-charging. */
 export async function recordPayment(actor: Actor, input: RecordPaymentInput) {
   const db = await getDb();
-  return db.transaction((tx) => applyPayment(tx, actor, input));
+  const replay = input.idempotencyKey ? (await db.select({ id: schema.payments.id }).from(schema.payments).where(eq(schema.payments.idempotencyKey, input.idempotencyKey))).length > 0 : false;
+  const p = await db.transaction((tx) => applyPayment(tx, actor, input));
+  if (!replay) await onPaymentRecorded(p); // after commit; best-effort; a replayed request must not re-send
+  return p;
 }
 
 async function applyPayment(tx: Executor, actor: Actor, input: RecordPaymentInput) {
@@ -137,7 +142,7 @@ async function applyPayment(tx: Executor, actor: Actor, input: RecordPaymentInpu
   if (input.amount > outstanding) throw new DomainError("Payment exceeds the outstanding balance on this booking");
 
   const [{ paidBefore }] = await tx.select({ paidBefore: sql<number>`coalesce(sum(${schema.payments.amount}),0)::bigint` }).from(schema.payments).where(and(eq(schema.payments.bookingId, booking.id), eq(schema.payments.status, "received")));
-  const receiptNo = await nextNumber(tx, `receipt-${financialYear()}`, `RCP/${financialYear()}/`, 6);
+  const receiptNo = await nextNumber(tx, `receipt-${financialYear()}`, `${(await getSetting(tx, "numbering")).receipt}/${financialYear()}/`, 6);
   const [payment] = await tx.insert(schema.payments).values({
     bookingId: booking.id,
     installmentId: input.installmentId ?? null,

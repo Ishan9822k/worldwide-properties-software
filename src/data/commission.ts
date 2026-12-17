@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { onPayoutPaid } from "@/lib/notify-events";
+import { getSetting } from "./settings";
 import { getDb, schema, type Executor } from "@/db";
 import { commissionForEvent, computeTds, selectRule, type Rule, type SlabContext } from "@/lib/commission";
 import { formatINR } from "@/lib/money";
@@ -166,19 +168,21 @@ export type PayoutInput = { associateId: string; mode: (typeof schema.paymentMod
 /** Pays ALL payable entries of the associate (negative clawbacks are netted). Gross must be positive. */
 export async function createPayout(actor: Actor, input: PayoutInput) {
   const db = await getDb();
-  return db.transaction(async (tx) => {
+  const payout = await db.transaction(async (tx) => {
     const entries = await tx.select().from(schema.commissionEntries).where(and(eq(schema.commissionEntries.associateId, input.associateId), eq(schema.commissionEntries.status, "payable"))).for("update");
     const gross = entries.reduce((a, e) => a + e.amount, 0);
     if (!entries.length || gross <= 0) throw new DomainError("Nothing payable for this associate (balance is zero or negative)", "conflict");
     const s = await getCommissionSettings(tx);
     const tds = computeTds(gross, s.tdsBps, s.tdsThresholdPaise);
-    const voucherNo = await nextNumber(tx, `voucher-${financialYear()}`, `PAY/${financialYear()}/`, 5);
+    const voucherNo = await nextNumber(tx, `voucher-${financialYear()}`, `${(await getSetting(tx, "numbering")).voucher}/${financialYear()}/`, 5);
     const [p] = await tx.insert(schema.payouts).values({ associateId: input.associateId, grossAmount: gross, tdsAmount: tds, netAmount: gross - tds, paidOn: input.paidOn, mode: input.mode, referenceNo: input.referenceNo, voucherNo, status: "paid", createdBy: actor.id }).returning();
     await tx.insert(schema.payoutItems).values(entries.map((e) => ({ payoutId: p.id, commissionEntryId: e.id })));
     await tx.update(schema.commissionEntries).set({ status: "paid" }).where(inArray(schema.commissionEntries.id, entries.map((e) => e.id)));
     await audit(tx, actor, "payout.create", "payout", p.id, null, p);
     return p;
   });
+  await onPayoutPaid(payout); // after commit; best-effort
+  return payout;
 }
 
 /* ───── Reads (ledger / balances) ───── */

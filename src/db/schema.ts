@@ -367,7 +367,12 @@ export const documents = pgTable("documents", {
 export const notifications = pgTable("notifications", {
   id: pk(),
   userId: uuid("user_id").references(() => users.id),
-  channel: varchar("channel", { length: 20 }).notNull().default("in_app"),
+  channel: varchar("channel", { length: 20 }).notNull().default("email"),
+  toAddress: text("to_address"),
+  templateKey: varchar("template_key", { length: 40 }),
+  /** queued | sent | logged (no provider configured) | failed */
+  status: varchar("status", { length: 12 }).notNull().default("queued"),
+  error: text("error"),
   title: text("title").notNull(),
   body: text("body"),
   readAt: timestamp("read_at", { withTimezone: true }),

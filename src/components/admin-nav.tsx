@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BadgeIndianRupee, Building2, CalendarCheck, Handshake, LayoutDashboard, LogOut, Menu, Percent, ScrollText, Users, X } from "lucide-react";
+import { BadgeIndianRupee, Building2, CalendarCheck, Handshake, LayoutDashboard, LogOut, Menu, Percent, ScrollText, Users, X, Target, BarChart3, Settings } from "lucide-react";
 import { cn } from "./ui";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -14,6 +14,9 @@ const ITEMS = [
   { href: "/admin/payments", label: "Payments", icon: BadgeIndianRupee },
   { href: "/admin/associates", label: "Associates", icon: Handshake, adminOnly: true },
   { href: "/admin/commission", label: "Commission", icon: Percent },
+  { href: "/admin/leads", label: "Leads", icon: Target },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+  { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, adminOnly: true },
 ];
 

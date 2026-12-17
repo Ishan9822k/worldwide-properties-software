@@ -2,7 +2,7 @@
 
 Property / plots sales management for a business that sells through **associates**. Admin console, associate portal, transactional bookings and payments, numbered PDF receipts, audit trail. INR (₹, Indian grouping), DD/MM/YYYY, Asia/Kolkata.
 
-> **Status: Phases 1–2 complete** (foundation; associate portal + commission engine). Phases 3–4 (CRM kanban/reports/email, customer portal + extras) are not built — see [Roadmap](#roadmap).
+> **Status: Phases 1–3 complete** (foundation; associate portal + commission engine; CRM, reports, notifications, settings). Phase 4 (customer portal, multi-level UI, WhatsApp/SMS, PWA, Marathi, a11y) is not built — see [Roadmap](#roadmap).
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js (webpack) |
-| `npm test` | Vitest — 49 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
+| `npm test` | Vitest — 63 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
 | `npm run typecheck` / `npm run lint` | tsc / ESLint |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Apply migrations / seed demo / wipe + reseed (refuses if `DATABASE_URL` is set) |
@@ -89,6 +89,13 @@ Configured entirely from the UI; no code changes needed. Pure logic lives in `sr
 - **Payouts**: pays all payable entries (net of clawbacks), applies TDS from settings, numbers the voucher (`PAY/2026-27/00001`), generates a PDF voucher and an Excel statement. **TDS rate/threshold are configuration, not built-in tax law — confirm with your CA.**
 - **Simulator**: enter a sale to see the rule applied and every step of the release schedule.
 
+## Phase 3 — CRM, reports, notifications, settings
+- **Leads** (Admin → Leads): board by stage (New → Contacted → Site visit → Negotiation → Booked / Lost). Admin can add, assign to an associate, move stages and **convert to customer** (idempotent; reuses an existing customer with the same mobile; the associate attribution carries over). Associates see assigned leads in their portal. Accounts staff have read-only access.
+- **Reports** (Admin → Reports): sales by project / associate, collections by month, dues ageing (1–30/31–60/61–90/90+), inventory status, commission summary, lead funnel. Date-range filter, Excel and PDF export (audited). Reversed payments and cancelled bookings are excluded.
+- **Settings** (admin only): company details, numbering prefixes (sequence continues; existing numbers unchanged), lead sources, message templates (`{{variables}}`, safe substitution), notification delivery log + test email. Commission/TDS settings live under Commission.
+- **Notifications**: a payment email to the customer and a payout email to the associate are sent *after* the transaction commits and can never roll back or block a payment; replays of an idempotent request don't re-send. Set `SMTP_URL` (and `MAIL_FROM`) to deliver; without it messages are recorded as `logged` in the log. 
+- **Daily reminders**: `POST /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` (disabled unless `CRON_SECRET` is set). Sends overdue-instalment reminders to customers with an email and follow-up digests to associates; each recipient at most once per 20 hours. Schedule it with any cron service.
+
 ## Admin quick guide
 1. **Projects → New project**, then open it and **Bulk import units** (CSV: `unit_no, area, base_price` + optional `type, area_unit, facing, extra_charges`; prices in ₹).
 2. **Customers → Add customer**; choose the associate who brought them (or Direct).
@@ -100,6 +107,7 @@ Configured entirely from the UI; no code changes needed. Pure logic lives in `sr
 Production: use your Postgres provider's PITR/daily backups (Supabase: Database → Backups) and periodically `pg_dump`. Dev data lives in `.data/pglite` (delete to reset). A full admin data-export screen is planned (Phase 3 reports/exports).
 
 ## Roadmap
+- ~~**Phase 3**~~ ✔ leads board, reports + exports, email notifications + templates, settings, reminders job. Not done: drag-and-drop on the board (stage is changed via a dropdown), scheduled/emailed reports, saved report filters, Excel import of leads, in-app notification bell, WhatsApp/SMS (Phase 4).
 - ~~**Phase 2**~~ ✔ associate portal, commission engine, simulator, clawback, payouts/vouchers, statements, isolation tests. Remaining from Phase 2: Postgres RLS, associate booking *requests* with admin approval, PDF statements (Excel only), "My Team" screen.
 - **Phase 3** — leads/CRM kanban, reports + Excel/PDF export, email notifications with templates, settings screens.
 - **Phase 4** — customer portal, multi-level hierarchy UI, WhatsApp/SMS adapters, scheduled reports, PWA, complete Marathi translations, 2FA, performance/a11y pass.
