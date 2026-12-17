@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Hosted demo: embedded Postgres kept in memory, loaded from demo-snapshot/pg.tgz. Data resets on restart.
+  PGLITE_DIR = "memory"
+  DEMO_SNAPSHOT = "1"

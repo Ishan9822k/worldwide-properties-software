@@ -5,3 +5,7 @@
 .env.local
 *.tsbuildinfo
 next-env.d.ts
+
+!demo-snapshot
+
+.netlify

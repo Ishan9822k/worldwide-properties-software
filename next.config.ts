@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "@react-pdf/renderer", "exceljs", "postgres"],
   poweredByHeader: false,
+  outputFileTracingIncludes: { "/**": ["./demo-snapshot/**", "./drizzle/**", "./node_modules/@electric-sql/pglite/dist/**"] },
   async headers() {
     return [
       {

@@ -34,7 +34,12 @@ export async function getRootDb(): Promise<DB> {
     const { PGlite } = await import("@electric-sql/pglite");
     const dir = process.env.PGLITE_DIR ?? ".data/pglite";
     if (dir !== "memory") (await import("node:fs")).mkdirSync(dir, { recursive: true });
-    const client = dir === "memory" ? new PGlite() : new PGlite(dir);
+    // Hosted demo (e.g. Netlify): load the pre-seeded snapshot into memory. Data resets whenever the server instance restarts.
+    const fs = await import("node:fs");
+    const snap = dir === "memory" ? ["demo-snapshot/pg.tgz", "/var/task/demo-snapshot/pg.tgz"].find((p) => fs.existsSync(p)) : undefined;
+    const client = snap && process.env.DEMO_SNAPSHOT === "1"
+      ? new PGlite({ loadDataDir: new Blob([fs.readFileSync(snap)]) })
+      : dir === "memory" ? new PGlite() : new PGlite(dir);
     g.__db = drizzlePglite(client, { schema });
   }
   return g.__db!;
