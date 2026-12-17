@@ -2,6 +2,7 @@ import * as schema from "./schema";
 import { drizzle as drizzlePglite, type PgliteDatabase } from "drizzle-orm/pglite";
 import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import type { PgDatabase } from "drizzle-orm/pg-core";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 export type DB = PgliteDatabase<typeof schema>;
 
@@ -13,6 +14,16 @@ const g = globalThis as unknown as { __db?: DB; __pg?: unknown };
  * (Typed as PgliteDatabase; the postgres-js driver exposes the identical query API.)
  */
 export async function getDb(): Promise<DB> {
+  const scoped = scope.getStore(); // inside runAs(): every query runs as the restricted role with RLS in force
+  if (scoped) return scoped as unknown as DB;
+  return getRootDb();
+}
+
+/** Request-scoped executor installed by runAs() (see src/db/rls.ts). */
+export const scope = new AsyncLocalStorage<Executor>();
+
+/** The privileged (table-owner) connection. RLS does not apply to it — use only for staff and system work. */
+export async function getRootDb(): Promise<DB> {
   if (g.__db) return g.__db;
   const url = process.env.DATABASE_URL;
   if (url) {

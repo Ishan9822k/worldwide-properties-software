@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { scoped } from "@/db/rls";
 import { getDb, schema } from "@/db";
 import { audit, DomainError, type Actor } from "./common";
 import { generatePassword } from "./associates";
@@ -13,7 +14,7 @@ async function me(actor: Actor) {
   return { db, c };
 }
 
-export async function customerHome(actor: Actor) {
+async function customerHome_(actor: Actor) {
   const { db, c } = await me(actor);
   const bookings = await db.select({
     id: schema.bookings.id, bookingNo: schema.bookings.bookingNo, status: schema.bookings.status, total: schema.bookings.totalPrice, bookingDate: schema.bookings.bookingDate,
@@ -28,7 +29,7 @@ export async function customerHome(actor: Actor) {
   return { customer: { name: c.name, phone: c.phone, email: c.email }, bookings: bookings.map((b) => ({ ...b, paid: Number(b.paid) })), upcoming: next.map((n) => ({ ...n, left: Number(n.left) })) };
 }
 
-export async function customerBooking(actor: Actor, bookingId: string) {
+async function customerBooking_(actor: Actor, bookingId: string) {
   const { db, c } = await me(actor);
   const [b] = await db.select().from(schema.bookings).where(and(eq(schema.bookings.id, bookingId), eq(schema.bookings.customerId, c.id)));
   if (!b) throw new DomainError("Booking not found", "not_found"); // someone else's booking looks identical to a missing one
@@ -40,7 +41,7 @@ export async function customerBooking(actor: Actor, bookingId: string) {
   return { booking: b, unit: u, project: p, installments, payments };
 }
 
-export async function customerPayments(actor: Actor) {
+async function customerPayments_(actor: Actor) {
   const { db, c } = await me(actor);
   return db.select({ id: schema.payments.id, amount: schema.payments.amount, paidOn: schema.payments.paidOn, mode: schema.payments.mode, receiptNo: schema.payments.receiptNo, status: schema.payments.status, bookingNo: schema.bookings.bookingNo })
     .from(schema.payments).innerJoin(schema.bookings, eq(schema.bookings.id, schema.payments.bookingId)).where(eq(schema.bookings.customerId, c.id)).orderBy(desc(schema.payments.paidOn));
@@ -78,3 +79,8 @@ export async function enableCustomerAccess(actor: Actor, customerId: string): Pr
     return { email, password };
   });
 }
+
+/* Every function below runs under Postgres RLS for associate/customer actors (see src/db/rls.ts). */
+export const customerHome = scoped(customerHome_);
+export const customerBooking = scoped(customerBooking_);
+export const customerPayments = scoped(customerPayments_);

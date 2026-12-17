@@ -206,7 +206,7 @@ export async function ledger(db: Executor, associateId: string) {
   }).from(schema.commissionEntries)
     .innerJoin(schema.bookings, eq(schema.bookings.id, schema.commissionEntries.bookingId))
     .innerJoin(schema.units, eq(schema.units.id, schema.bookings.unitId)).innerJoin(schema.projects, eq(schema.projects.id, schema.units.projectId))
-    .innerJoin(schema.customers, eq(schema.customers.id, schema.bookings.customerId))
+    .leftJoin(schema.customers, eq(schema.customers.id, schema.bookings.customerId))
     .where(eq(schema.commissionEntries.associateId, associateId)).orderBy(asc(schema.commissionEntries.createdAt));
   let run = 0;
   return rows.map((r) => { if (r.status !== "reversed") run += r.amount; return { ...r, running: run }; });

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { scoped } from "@/db/rls";
 import { onPaymentRecorded } from "@/lib/notify-events";
 import { getSetting } from "./settings";
 import { getDb, schema, type Executor } from "@/db";
@@ -254,7 +255,7 @@ export async function releaseUnit(actor: Actor, unitId: string) {
 }
 
 /** Single-booking read honouring associate isolation. */
-export async function getBookingDetail(actor: Actor, bookingId: string) {
+async function getBookingDetail_(actor: Actor, bookingId: string) {
   const db = await getDb();
   const booking = await assertBookingVisible(db, actor, bookingId);
   const [customer] = await db.select().from(schema.customers).where(eq(schema.customers.id, booking.customerId));
@@ -264,3 +265,6 @@ export async function getBookingDetail(actor: Actor, bookingId: string) {
   const pays = await db.select().from(schema.payments).where(eq(schema.payments.bookingId, bookingId)).orderBy(desc(schema.payments.createdAt));
   return { booking, customer, unit, project, installments: insts, payments: pays };
 }
+
+/* Every function below runs under Postgres RLS for associate/customer actors (see src/db/rls.ts). */
+export const getBookingDetail = scoped(getBookingDetail_);

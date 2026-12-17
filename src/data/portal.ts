@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { scoped } from "@/db/rls";
 import { getDb, schema } from "@/db";
 import { audit, DomainError, type Actor } from "./common";
 import { balances } from "./commission";
@@ -9,7 +10,7 @@ function me(actor: Actor): string {
   return actor.id;
 }
 
-export async function homeStats(actor: Actor) {
+async function homeStats_(actor: Actor) {
   const id = me(actor);
   const db = await getDb();
   const [s] = await db.select({ deals: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${schema.bookings.totalPrice}),0)` }).from(schema.bookings).where(and(eq(schema.bookings.associateId, id), sql`${schema.bookings.status} <> 'cancelled'`));
@@ -21,12 +22,12 @@ export async function homeStats(actor: Actor) {
   return { deals: Number(s.deals), value: Number(s.value), customers: Number(c.n), followUps: Number(f.n), overdueCount: Number(due.n), overdueAmount: Number(due.amt), balance: await balances(db, id) };
 }
 
-export async function myLeads(actor: Actor) {
+async function myLeads_(actor: Actor) {
   const db = await getDb();
   return db.select().from(schema.leads).where(and(eq(schema.leads.associateId, me(actor)), isNull(schema.leads.deletedAt))).orderBy(asc(schema.leads.nextFollowUp), desc(schema.leads.createdAt));
 }
 
-export async function addLead(actor: Actor, v: { name: string; phone: string; interest?: string; source?: string; nextFollowUp?: Date | null; notes?: string }) {
+async function addLead_(actor: Actor, v: { name: string; phone: string; interest?: string; source?: string; nextFollowUp?: Date | null; notes?: string }) {
   const db = await getDb();
   const [l] = await db.insert(schema.leads).values({ ...v, associateId: me(actor), status: "new" }).returning();
   await audit(db, actor, "lead.create", "lead", l.id, null, l);
@@ -34,14 +35,14 @@ export async function addLead(actor: Actor, v: { name: string; phone: string; in
 }
 
 const STATUSES = ["new", "contacted", "site_visit", "negotiation", "lost"] as const; // 'booked' is set by the system on conversion
-export async function setLeadStatus(actor: Actor, leadId: string, status: (typeof STATUSES)[number]) {
+async function setLeadStatus_(actor: Actor, leadId: string, status: (typeof STATUSES)[number]) {
   if (!STATUSES.includes(status)) throw new DomainError("Invalid status");
   const db = await getDb();
   const res = await db.update(schema.leads).set({ status, updatedAt: new Date() }).where(and(eq(schema.leads.id, leadId), eq(schema.leads.associateId, me(actor)))).returning({ id: schema.leads.id });
   if (!res.length) throw new DomainError("Lead not found", "not_found"); // other people's leads look nonexistent
 }
 
-export async function logLeadActivity(actor: Actor, leadId: string, v: { kind: "call" | "visit" | "note" | "follow_up"; outcome?: string; nextFollowUp?: Date | null }) {
+async function logLeadActivity_(actor: Actor, leadId: string, v: { kind: "call" | "visit" | "note" | "follow_up"; outcome?: string; nextFollowUp?: Date | null }) {
   const db = await getDb();
   return db.transaction(async (tx) => {
     const [lead] = await tx.select().from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.associateId, me(actor))));
@@ -51,7 +52,7 @@ export async function logLeadActivity(actor: Actor, leadId: string, v: { kind: "
   });
 }
 
-export async function addMyCustomer(actor: Actor, v: { name: string; phone: string; email?: string; address?: string; pan?: string; notes?: string }) {
+async function addMyCustomer_(actor: Actor, v: { name: string; phone: string; email?: string; address?: string; pan?: string; notes?: string }) {
   const db = await getDb();
   // source + owner are forced server-side: an associate can only ever create customers attributed to themselves.
   const [c] = await db.insert(schema.customers).values({ ...v, source: "associate", associateId: me(actor) }).returning();
@@ -59,7 +60,7 @@ export async function addMyCustomer(actor: Actor, v: { name: string; phone: stri
   return c;
 }
 
-export async function inventoryFor(actor: Actor) {
+async function inventoryFor_(actor: Actor) {
   me(actor);
   const db = await getDb();
   const r = await db.execute(sql`
@@ -70,15 +71,15 @@ export async function inventoryFor(actor: Actor) {
   return (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as { id: string; unit_no: string; type: string; area: number; area_unit: string; facing: string | null; total_price: number; project_id: string; project: string; city: string | null; location: string | null }[];
 }
 
-export async function myPayouts(actor: Actor) {
+async function myPayouts_(actor: Actor) {
   const db = await getDb();
   return db.select().from(schema.payouts).where(eq(schema.payouts.associateId, me(actor))).orderBy(desc(schema.payouts.createdAt));
 }
 
-export async function myProfile(actor: Actor) {
+async function myProfile_(actor: Actor) {
   const db = await getDb();
-  const [row] = await db.select({ u: schema.users, a: schema.associates }).from(schema.users).innerJoin(schema.associates, eq(schema.associates.userId, schema.users.id)).where(eq(schema.users.id, me(actor)));
-  return { name: row.u.name, email: row.u.email, phone: row.u.phone, language: row.u.language, code: row.a.associateCode, pan: row.a.pan, aadhaarMasked: row.a.aadhaarMasked, address: row.a.address, joinedOn: row.a.joinedOn, hasBank: !!row.a.bankDetailsEnc };
+  const [row] = await db.select({ u: { name: schema.users.name, email: schema.users.email, phone: schema.users.phone, language: schema.users.language }, a: { associateCode: schema.associates.associateCode, pan: schema.associates.pan, aadhaarMasked: schema.associates.aadhaarMasked, address: schema.associates.address, joinedOn: schema.associates.joinedOn, hasBank: sql<boolean>`app_has_bank()` } }).from(schema.users).innerJoin(schema.associates, eq(schema.associates.userId, schema.users.id)).where(eq(schema.users.id, me(actor)));
+  return { name: row.u.name, email: row.u.email, phone: row.u.phone, language: row.u.language, code: row.a.associateCode, pan: row.a.pan, aadhaarMasked: row.a.aadhaarMasked, address: row.a.address, joinedOn: row.a.joinedOn, hasBank: !!row.a.hasBank };
 }
 
 /** The signed-in associate's downline (only when multi-level is enabled): aggregate totals per member — NEVER their customers, leads or payments. */
@@ -102,3 +103,24 @@ export async function myTeam(actor: Actor) {
   const members = rows.map((x) => ({ id: x.mid, name: x.name, code: x.code, level: Number(x.depth), deals: Number(x.deals), sales: Number(x.sales), override: Number(x.override) }));
   return { enabled: true as const, members, overrideTotal: members.reduce((a, m) => a + m.override, 0) };
 }
+
+/* Every function below runs under Postgres RLS for associate/customer actors (see src/db/rls.ts). */
+export const homeStats = scoped(homeStats_);
+export const myLeads = scoped(myLeads_);
+export const addLead = scoped(addLead_);
+export const setLeadStatus = scoped(setLeadStatus_);
+export const logLeadActivity = scoped(logLeadActivity_);
+export const addMyCustomer = scoped(addMyCustomer_);
+export const inventoryFor = scoped(inventoryFor_);
+export const myPayouts = scoped(myPayouts_);
+export const myProfile = scoped(myProfile_);
+
+/** Everything the associate's commission screen needs, in one RLS-scoped transaction. */
+async function myCommission_(actor: Actor) {
+  me(actor);
+  const db = await getDb();
+  const { ledger } = await import("./commission");
+  const [bal, led, pays] = await Promise.all([balances(db, actor.id), ledger(db, actor.id), db.select().from(schema.payouts).where(eq(schema.payouts.associateId, actor.id)).orderBy(desc(schema.payouts.createdAt))]);
+  return { bal, led, pays };
+}
+export const myCommission = scoped(myCommission_);

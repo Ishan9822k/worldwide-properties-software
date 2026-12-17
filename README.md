@@ -2,7 +2,7 @@
 
 Property / plots sales management for a business that sells through **associates**. Admin console, associate portal, transactional bookings and payments, numbered PDF receipts, audit trail. INR (₹, Indian grouping), DD/MM/YYYY, Asia/Kolkata.
 
-> **Status: all four phases built.** Open items are listed under [Known gaps](#known-gaps-phases-14) — notably Postgres RLS, WhatsApp/SMS provider wiring (needs your gateway), and a Marathi translation of admin screens.
+> **Status: all four phases built.** Open items are listed under [Known gaps](#known-gaps-phases-14) — notably RLS not yet run against real Postgres, WhatsApp/SMS provider wiring (needs your gateway), and a Marathi translation of admin screens.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js (webpack) |
-| `npm test` | Vitest — 81 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
+| `npm test` | Vitest — 102 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
 | `npm run typecheck` / `npm run lint` | tsc / ESLint |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Apply migrations / seed demo / wipe + reseed (refuses if `DATABASE_URL` is set) |
@@ -63,7 +63,11 @@ Key decisions
 ### Associate data isolation
 Isolation is enforced **in the application data layer** (`src/data/scope.ts`): every customer/booking/payment read resolves the actor's visible associate ids and applies them as a SQL predicate; single-record fetches use the same predicate and answer "not found" (never "forbidden") so IDs can't be probed. Tests in `tests/sales.test.ts` prove an associate cannot fetch another associate's booking by exact ID.
 The associate portal uses a separate data module (`src/data/portal.ts`) where the associate id comes only from the session, never from input; vouchers/statements are fetched by session id and answer 404 for anyone else's. `tests/isolation.test.ts` proves this for customers, bookings, payments, leads, commission balances and PDFs.
-**Postgres Row Level Security policies are still NOT implemented** (the app connects as one database user, so RLS would need per-request role/GUC plumbing). Do not expose the database directly to clients (e.g. Supabase client libraries) until RLS is added.
+**Postgres Row Level Security is implemented as a second layer** (migration `drizzle/0003_rls.sql`, `src/db/rls.ts`):
+- A NOLOGIN role `app_restricted` has least-privilege grants (no access to commission rules, settings, audit log, counters; no password-hash, lockout or encrypted-bank columns; read-only on money tables) and RLS policies keyed on `app.user_id` / `app.role`.
+- Associate and customer data functions (`portal.ts`, `customer-portal.ts`, the scoped list/detail queries, `getBookingDetail`) are wrapped in `scoped()`: one transaction that sets those settings and does `SET LOCAL ROLE app_restricted`. Every `getDb()` inside it is then filtered **by the database**, so even a query with a forgotten `WHERE` cannot return another user's rows. Staff and system work use the privileged owner connection, which RLS does not apply to.
+- `tests/rls.test.ts` proves this with raw SQL and no WHERE clauses: cross-user reads return nothing, cross-user and out-of-lane writes are rejected, secrets are unreadable, and the whole app data layer still works under the restricted role.
+- **Limits, honestly:** (1) the application-layer checks remain the primary control and are kept. (2) The user id is passed via a session setting, so RLS protects against *application bugs*, not against an attacker who can already run arbitrary SQL on that connection. (3) `myTeam`, the voucher/statement generators and `customerOwnsPayment` use the privileged connection with explicit session-derived ownership checks. (4) Tested on the embedded PGlite engine only — run the migration and `tests/rls.test.ts` logic against your real Postgres/Supabase before relying on it; the migration needs permission to CREATE ROLE and GRANT. (5) Do not expose the database to clients directly (e.g. Supabase client libraries / PostgREST) — those use different roles and these policies are not written for them.
 
 ### Role / permission matrix
 | Capability | Admin | Accounts | Associate | Customer |
@@ -117,9 +121,9 @@ Production: use your Postgres provider's PITR/daily backups (Supabase: Database 
 ## Roadmap
 - ~~**Phase 4**~~ ✔ customer portal, team + hierarchy views, SMS/WhatsApp gateway channels, PWA, Marathi (portals), a11y pass.
 - ~~**Phase 3**~~ ✔ leads board, reports + exports, email notifications + templates, settings, reminders job. Not done: drag-and-drop on the board (stage is changed via a dropdown), scheduled/emailed reports, saved report filters, Excel import of leads, in-app notification bell, WhatsApp/SMS (Phase 4).
-- ~~**Phase 2**~~ ✔ associate portal, commission engine, simulator, clawback, payouts/vouchers, statements, isolation tests. Remaining from Phase 2: Postgres RLS, associate booking *requests* with admin approval, PDF statements (Excel only), "My Team" screen.
+- ~~**Phase 2**~~ ✔ associate portal, commission engine, simulator, clawback, payouts/vouchers, statements, isolation tests. Remaining from Phase 2: associate booking *requests* with admin approval, PDF statements (Excel only), "My Team" screen.
 - **Phase 3** — leads/CRM kanban, reports + Excel/PDF export, email notifications with templates, settings screens.
 - **Phase 4** — customer portal, multi-level hierarchy UI, WhatsApp/SMS adapters, scheduled reports, PWA, complete Marathi translations, 2FA, performance/a11y pass.
 
 ## Known gaps (Phases 1–4)
-Marathi for admin screens/PDFs/emails, real-provider testing of SMS/WhatsApp, formal accessibility audit, Playwright end-to-end tests (none exist; coverage is Vitest + manual browser checks), Postgres RLS, associate booking requests, "My Team" view and multi-level hierarchy tree UI, commission PDF statements, commission dates in lists show the time the entry was created (not the payment date), Marathi UI strings, PWA manifest, Excel import (CSV only), 2FA, forgot-password, settings screens, Playwright e2e tests (manual browser verification was done instead), unit/booking PDF forms.
+RLS verified only on PGlite (see above); Marathi for admin screens/PDFs/emails and a native-speaker review; real-provider testing of SMS/WhatsApp; formal accessibility audit; Playwright end-to-end tests (coverage is Vitest + manual browser checks); associate booking *requests* with admin approval; commission PDF statements (Excel only); commission list dates show entry-creation time rather than payment date; Excel import (CSV only); 2FA; forgot-password; booking-form/unit PDFs; drag-and-drop on the leads board; placeholder PWA icons.

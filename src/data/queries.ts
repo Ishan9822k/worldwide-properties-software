@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { scoped } from "@/db/rls";
 import { getDb, schema } from "@/db";
 import { todayIST } from "@/lib/format";
 import type { Actor } from "./common";
@@ -56,7 +57,7 @@ export async function availableUnits() {
 
 /* ───── Customers ───── */
 
-export async function listCustomers(actor: Actor, opts: { q?: string; page?: number; source?: string }) {
+async function listCustomers_(actor: Actor, opts: { q?: string; page?: number; source?: string }) {
   const db = await getDb();
   const ids = await visibleAssociateIds(db, actor);
   const where = and(
@@ -82,7 +83,7 @@ export async function listCustomers(actor: Actor, opts: { q?: string; page?: num
   return { rows: rows.map((r) => ({ ...r, invested: num(r.invested), paid: num(r.paid) })), total: n };
 }
 
-export async function getCustomer(actor: Actor, id: string) {
+async function getCustomer_(actor: Actor, id: string) {
   const db = await getDb();
   const ids = await visibleAssociateIds(db, actor);
   const [customer] = await db.select().from(schema.customers).where(and(eq(schema.customers.id, id), isNull(schema.customers.deletedAt), assocPredicate(schema.customers.associateId, ids)));
@@ -124,7 +125,7 @@ export async function paymentPlanOptions() {
 
 /* ───── Bookings & payments ───── */
 
-export async function listBookings(actor: Actor, opts: { page?: number; status?: string; q?: string }) {
+async function listBookings_(actor: Actor, opts: { page?: number; status?: string; q?: string }) {
   const db = await getDb();
   const ids = await visibleAssociateIds(db, actor);
   const status = ["active", "completed", "cancelled"].includes(opts.status ?? "") ? (opts.status as "active" | "completed" | "cancelled") : undefined;
@@ -148,7 +149,7 @@ export async function listBookings(actor: Actor, opts: { page?: number; status?:
   return { rows: rows.map((r) => ({ ...r, paid: num(r.paid) })), total: n };
 }
 
-export async function listPayments(actor: Actor, opts: { page?: number }) {
+async function listPayments_(actor: Actor, opts: { page?: number }) {
   const db = await getDb();
   const ids = await visibleAssociateIds(db, actor);
   const where = assocPredicate(schema.bookings.associateId, ids);
@@ -163,7 +164,7 @@ export async function listPayments(actor: Actor, opts: { page?: number }) {
   return { rows, total: n };
 }
 
-export async function listOverdue(actor: Actor) {
+async function listOverdue_(actor: Actor) {
   const db = await getDb();
   const ids = await visibleAssociateIds(db, actor);
   const where = and(
@@ -190,3 +191,10 @@ export async function listAudit(opts: { page?: number; entity?: string; q?: stri
   const rows = await db.select().from(schema.auditLogs).where(where).orderBy(desc(schema.auditLogs.at)).limit(PAGE_SIZE).offset(offset(opts.page ?? 1));
   return { rows, total: n };
 }
+
+/* Every function below runs under Postgres RLS for associate/customer actors (see src/db/rls.ts). */
+export const listCustomers = scoped(listCustomers_);
+export const getCustomer = scoped(getCustomer_);
+export const listBookings = scoped(listBookings_);
+export const listPayments = scoped(listPayments_);
+export const listOverdue = scoped(listOverdue_);
