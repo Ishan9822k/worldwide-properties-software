@@ -7,13 +7,13 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasCookie = req.cookies.has("ph_session");
-  const protectedArea = pathname.startsWith("/admin") || (pathname.startsWith("/associate") && !pathname.startsWith("/associate/login"));
+  const protectedArea = pathname.startsWith("/admin") || (pathname.startsWith("/associate") && !pathname.startsWith("/associate/login")) || (pathname.startsWith("/customer") && !pathname.startsWith("/customer/login"));
   if (protectedArea && !hasCookie) {
     const url = req.nextUrl.clone();
-    url.pathname = pathname.startsWith("/associate") ? "/associate/login" : "/login";
+    url.pathname = pathname.startsWith("/associate") ? "/associate/login" : pathname.startsWith("/customer") ? "/customer/login" : "/login";
     return NextResponse.redirect(url);
   }
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*", "/associate/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/associate/:path*", "/customer/:path*"] };

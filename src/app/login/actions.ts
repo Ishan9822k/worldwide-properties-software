@@ -12,7 +12,7 @@ export type LoginState = { error?: string };
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(1).max(200),
-  audience: z.enum(["staff", "associate"]),
+  audience: z.enum(["staff", "associate", "customer"]),
 });
 
 export async function loginAction(_: LoginState, form: FormData): Promise<LoginState> {
@@ -26,15 +26,15 @@ export async function loginAction(_: LoginState, form: FormData): Promise<LoginS
     return { error: "Too many sign-in attempts. Please wait a few minutes." };
   }
 
-  const res = await attemptLogin(email, password, audience === "staff" ? ["admin", "accounts"] : ["associate"]);
+  const res = await attemptLogin(email, password, audience === "staff" ? ["admin", "accounts"] : audience === "customer" ? ["customer"] : ["associate"]);
   if (!res.ok) return { error: res.error };
   await createSession(res.session);
   await audit(await getDb(), { id: res.session.userId, role: res.session.role, name: res.session.name, ip }, "auth.login", "user", res.session.userId, null, null);
-  redirect(audience === "staff" ? "/admin" : "/associate");
+  redirect(audience === "staff" ? "/admin" : audience === "customer" ? "/customer" : "/associate");
 }
 
 export async function logoutAction() {
   const s = await getSession();
   await destroySession();
-  redirect(s?.role === "associate" ? "/associate/login" : "/login");
+  redirect(s?.role === "associate" ? "/associate/login" : s?.role === "customer" ? "/customer/login" : "/login");
 }

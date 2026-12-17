@@ -5,6 +5,8 @@ import { Badge, Button, Card, Field, Input, Select, Textarea } from "./ui";
 import { ActionForm } from "./action-form";
 import { addCustomerAction, addLeadAction, changePasswordAction, leadStatusAction, logActivityAction, setLanguageAction } from "@/app/associate/actions";
 import { formatDate } from "@/lib/format";
+import { changeCustomerPasswordAction, setCustomerLanguageAction } from "@/app/customer/actions";
+import { tr } from "@/lib/i18n";
 
 export function AddLeadForm() {
   return (
@@ -91,18 +93,20 @@ export function ShareButton({ text }: { text: string }) {
   return <Button size="sm" variant="outline" onClick={share}><MessageCircle className="size-4" /> Share</Button>;
 }
 
-export function ProfileForms({ language }: { language: string }) {
+export function ProfileForms({ language, kind = "associate" }: { language: string; kind?: "associate" | "customer" }) {
+  const setLang = kind === "customer" ? setCustomerLanguageAction : setLanguageAction;
+  const changePw = kind === "customer" ? changeCustomerPasswordAction : changePasswordAction;
   const [pending, start] = useTransition();
   return (
     <div className="space-y-6">
       <Card className="p-5">
-        <h3 className="mb-3 font-display text-xl">Language</h3>
-        <div className="flex gap-2">{[["en", "English"], ["mr", "मराठी"]].map(([v, l]) => <Button key={v} size="sm" variant={language === v ? "primary" : "outline"} disabled={pending} onClick={() => start(async () => { await setLanguageAction(v as "en" | "mr"); })}>{l}</Button>)}</div>
-        <p className="mt-2 text-xs text-muted">Your preference is saved; Marathi translations of the interface are being completed.</p>
+        <h3 className="mb-3 font-display text-xl">{tr(language, "profile.language")}</h3>
+        <div className="flex gap-2">{[["en", "English"], ["mr", "मराठी"]].map(([v, l]) => <Button key={v} size="sm" aria-pressed={language === v} lang={v} variant={language === v ? "primary" : "outline"} disabled={pending} onClick={() => start(async () => { await setLang(v as "en" | "mr"); })}>{l}</Button>)}</div>
+        <p className="mt-2 text-xs text-muted">Applies to the portal screens. Admin screens are English only.</p>
       </Card>
       <Card className="p-5">
-        <h3 className="mb-3 font-display text-xl">Change password</h3>
-        <ActionForm action={changePasswordAction} submitLabel="Update password" onSuccess="Password updated. Other devices were signed out.">
+        <h3 className="mb-3 font-display text-xl">{tr(language, "profile.password")}</h3>
+        <ActionForm action={changePw} submitLabel="Update password" onSuccess="Password updated. Other devices were signed out.">
           {(e) => (<div className="grid gap-3 sm:grid-cols-2">
             <Field label="Current password" error={e.current}><Input type="password" name="current" autoComplete="current-password" required /></Field>
             <Field label="New password" error={e.next}><Input type="password" name="next" autoComplete="new-password" required /></Field>

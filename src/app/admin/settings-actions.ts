@@ -39,6 +39,14 @@ export async function saveListsAction(_: unknown, form: FormData) {
   });
 }
 
+export async function saveChannelsAction(_: unknown, form: FormData) {
+  return safely(async () => {
+    const actor = await actorFor("settings.manage");
+    await saveSetting(actor, "channels", { sms: form.get("sms") === "on", whatsapp: form.get("whatsapp") === "on" });
+    revalidatePath("/admin/settings");
+  });
+}
+
 export async function saveTemplateAction(_: unknown, form: FormData) {
   return safely(async () => {
     const actor = await actorFor("settings.manage");

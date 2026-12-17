@@ -1,8 +1,8 @@
 "use client";
 import { Card, Field, Input, Textarea } from "./ui";
 import { ActionForm } from "./action-form";
-import { saveCompanyAction, saveListsAction, saveNumberingAction, saveTemplateAction, sendTestEmailAction } from "@/app/admin/settings-actions";
-import type { Company, Numbering } from "@/data/settings";
+import { saveChannelsAction, saveCompanyAction, saveListsAction, saveNumberingAction, saveTemplateAction, sendTestEmailAction } from "@/app/admin/settings-actions";
+import type { Channels, Company, Numbering } from "@/data/settings";
 import { TEMPLATE_META, type Template, type TemplateKey } from "@/lib/templates";
 
 export function CompanyForm({ v }: { v: Company }) {
@@ -44,4 +44,12 @@ export function TemplateForm({ k, t, custom }: { k: TemplateKey; t: Template; cu
 export function TestEmailForm() {
   return (<Card className="max-w-xl p-6"><ActionForm action={sendTestEmailAction} submitLabel="Send test" onSuccess="Done — see the log below (status “logged” means no SMTP_URL is configured, so nothing left the server).">
     {(e) => (<Field label="Send a test email to" error={e.to}><Input name="to" type="email" required /></Field>)}</ActionForm></Card>);
+}
+
+export function ChannelsForm({ v }: { v: Channels }) {
+  return (<Card className="max-w-xl p-6"><ActionForm action={saveChannelsAction} submitLabel="Save channels" onSuccess="Saved.">
+    <fieldset className="space-y-3"><legend className="mb-2 text-sm font-medium">Also send payment, payout and reminder messages by</legend>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sms" defaultChecked={v.sms} className="size-4" /> SMS</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="whatsapp" defaultChecked={v.whatsapp} className="size-4" /> WhatsApp</label></fieldset>
+    <p className="mt-3 text-xs text-muted">Email is always on. SMS and WhatsApp are delivered through a gateway you configure with the SMS_GATEWAY_URL / WHATSAPP_GATEWAY_URL (+ _TOKEN) environment variables; until then messages are only recorded as “logged”. Check template wording and your provider&apos;s rules (e.g. India DLT registration for SMS, pre-approved templates for WhatsApp Business) before turning these on.</p></ActionForm></Card>);
 }

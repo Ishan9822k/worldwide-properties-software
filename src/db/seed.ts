@@ -155,6 +155,15 @@ export async function seed() {
     try { await createPayout(actor, { associateId: a.id, mode: "bank_transfer", paidOn: addDays(today, -3), referenceNo: `UTR${int(100000, 999999)}` }); } catch { /* nothing payable */ }
   }
 
+  // Customer portal logins for the first three customers who have a booking (demo only).
+  const withBooking = [...new Set((await db.select({ c: schema.bookings.customerId }).from(schema.bookings)).map((r) => r.c))].slice(0, 3);
+  for (const cid of withBooking) {
+    const c = customers.find((x) => x.id === cid)!;
+    const [u] = await db.insert(schema.users).values({ role: "customer", name: c.name, email: c.email!, phone: c.phone, passwordHash: hash }).returning();
+    await db.update(schema.customers).set({ userId: u.id }).where(eq(schema.customers.id, cid));
+  }
+  const portalEmails = customers.filter((c) => withBooking.includes(c.id)).map((c) => c.email).join(" | ");
+
   // Leads for associates.
   const stages = ["new", "contacted", "site_visit", "negotiation", "lost"] as const;
   await db.insert(schema.leads).values(Array.from({ length: 24 }, (_, i) => ({
@@ -165,6 +174,7 @@ export async function seed() {
 
   console.log(`Seeded: 3 projects, ${unitIds.length} units, ${customers.length} customers, ${bookings.length} bookings, 8 associates.`);
   console.log(`Demo logins (password ${DEMO_PASSWORD}): admin@propertyhub.demo | accounts@propertyhub.demo | associate1@propertyhub.demo ... associate8@propertyhub.demo`);
+  console.log(`Customer portal logins (same password): ${portalEmails}`);
 }
 
 if (process.argv[1]?.endsWith("seed.ts")) {

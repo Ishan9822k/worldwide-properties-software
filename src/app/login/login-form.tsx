@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { loginAction, type LoginState } from "./actions";
 
-export function LoginForm({ audience }: { audience: "staff" | "associate" }) {
+export function LoginForm({ audience }: { audience: "staff" | "associate" | "customer" }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
   return (
     <form action={action} className="space-y-4">

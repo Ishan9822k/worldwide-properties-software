@@ -44,7 +44,7 @@ export async function createAssociate(actor: Actor, v: NewAssociate): Promise<{ 
 export async function listAssociates() {
   const db = await getDb();
   const r = await db.execute(sql`
-    select a.user_id id, a.associate_code code, u.name, u.email, u.phone, u.status, u.last_login, pu.name parent_name,
+    select a.user_id id, a.parent_associate_id parent_id, a.associate_code code, u.name, u.email, u.phone, u.status, u.last_login, pu.name parent_name,
       (select count(*) from customers c where c.associate_id = a.user_id and c.deleted_at is null)::int customers,
       (select count(*) from bookings b where b.associate_id = a.user_id and b.status <> 'cancelled')::int deals,
       (select coalesce(sum(b.total_price),0) from bookings b where b.associate_id = a.user_id and b.status <> 'cancelled') sales,
@@ -52,7 +52,7 @@ export async function listAssociates() {
       (select coalesce(sum(e.amount),0) from commission_entries e where e.associate_id = a.user_id and e.status = 'paid') paid
     from associates a join users u on u.id = a.user_id left join associates pa on pa.user_id = a.parent_associate_id left join users pu on pu.id = pa.user_id
     where u.deleted_at is null order by a.associate_code`);
-  const rows = (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as { id: string; code: string; name: string; email: string; phone: string; status: string; last_login: string | null; parent_name: string | null; customers: number; deals: number; sales: string; pending: string; paid: string }[];
+  const rows = (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as { id: string; parent_id: string | null; code: string; name: string; email: string; phone: string; status: string; last_login: string | null; parent_name: string | null; customers: number; deals: number; sales: string; pending: string; paid: string }[];
   return rows.map((x) => ({ ...x, sales: Number(x.sales), pending: Number(x.pending), paid: Number(x.paid) }));
 }
 

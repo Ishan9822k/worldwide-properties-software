@@ -17,7 +17,7 @@ export default async function AssociatesPage() {
   const rows = await listAssociates();
   return (
     <>
-      <PageHeader title="Associates" subtitle="Your sales partners, their customers and commission." actions={<Link href="/admin/associates/new" className={buttonClass()}><Plus className="size-4" /> Add associate</Link>} />
+      <PageHeader title="Associates" subtitle="Your sales partners, their customers and commission." actions={<span className="flex gap-2"><Link href="/admin/associates/tree" className={buttonClass({ variant: "outline" })}>Hierarchy</Link><Link href="/admin/associates/new" className={buttonClass()}><Plus className="size-4" /> Add associate</Link></span>} />
       {rows.length === 0 ? <EmptyState title="No associates yet" /> : (
         <Table>
           <thead><tr><Th>Associate</Th><Th>Upline</Th><Th className="text-right">Customers</Th><Th className="text-right">Deals</Th><Th className="text-right">Sales</Th><Th className="text-right">Pending</Th><Th className="text-right">Paid</Th><Th>Status</Th></tr></thead>

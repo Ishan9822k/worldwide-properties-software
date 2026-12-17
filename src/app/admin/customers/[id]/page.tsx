@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCustomer } from "@/data/queries";
 import { Badge, Card, PageHeader, StatCard, StatusBadge, Table, Td, Th } from "@/components/ui";
+import { CustomerAccess } from "@/components/crm-forms";
+import { can } from "@/lib/rbac";
 import { staffActor } from "@/lib/page-actor";
 import { formatINR } from "@/lib/money";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -21,6 +23,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader title={c.name} subtitle={`${c.phone}${c.email ? ` · ${c.email}` : ""}`}
         actions={d.associate ? <Badge tone="gold">Brought by {d.associate.name} · {d.associate.code}</Badge> : <Badge>Direct customer</Badge>} />
+      {can(actor.role, "users.manage") && <CustomerAccess customerId={c.id} hasAccess={!!c.userId} hasEmail={!!c.email} />}
       <div className="mb-6 grid grid-cols-3 gap-4">
         <StatCard label="Invested" value={formatINR(invested)} />
         <StatCard label="Paid" value={formatINR(paid)} tone="success" />

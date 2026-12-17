@@ -13,7 +13,7 @@ export default async function LoginPage() {
     <AuthShell
       title="Welcome back"
       subtitle="Sign in to the admin console."
-      footer={<>Are you an associate? <Link href="/associate/login" className="font-medium text-accent hover:underline">Associate sign in</Link></>}
+      footer={<>Are you an associate? <Link href="/associate/login" className="font-medium text-accent hover:underline">Associate sign in</Link> · Customer? <Link href="/customer/login" className="font-medium text-accent hover:underline">Customer sign in</Link></>}
     >
       <LoginForm audience="staff" />
     </AuthShell>

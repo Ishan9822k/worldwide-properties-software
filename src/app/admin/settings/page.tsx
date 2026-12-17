@@ -4,7 +4,7 @@ import { desc } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSetting, getTemplate } from "@/data/settings";
 import { EmptyState, PageHeader, Table, Td, Th, Badge, cn } from "@/components/ui";
-import { CompanyForm, ListsForm, NumberingForm, TemplateForm, TestEmailForm } from "@/components/settings-forms";
+import { ChannelsForm, CompanyForm, ListsForm, NumberingForm, TemplateForm, TestEmailForm } from "@/components/settings-forms";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/format";
@@ -12,7 +12,7 @@ import { TEMPLATE_META, type TemplateKey } from "@/lib/templates";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
-const TABS = [["company", "Company"], ["numbering", "Numbering"], ["lists", "Lists"], ["templates", "Templates"], ["notifications", "Notifications"]] as const;
+const TABS = [["company", "Company"], ["numbering", "Numbering"], ["lists", "Lists"], ["templates", "Templates"], ["channels", "SMS / WhatsApp"], ["notifications", "Notifications"]] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
@@ -29,6 +29,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {tab === "numbering" && <NumberingForm v={await getSetting(db, "numbering")} />}
       {tab === "lists" && <ListsForm sources={(await getSetting(db, "lists")).leadSources} />}
       {tab === "templates" && <Templates />}
+      {tab === "channels" && <ChannelsForm v={await getSetting(db, "channels")} />}
       {tab === "notifications" && <Notifications />}
     </>
   );
@@ -48,8 +49,8 @@ async function Notifications() {
   return (
     <div className="space-y-6"><TestEmailForm />
       <p className="text-sm text-muted">Email is sent through the SMTP server in the <code>SMTP_URL</code> environment variable. Without it, messages are recorded here as “logged” only.</p>
-      {rows.length === 0 ? <EmptyState title="No notifications yet" /> : <Table><thead><tr><Th>When</Th><Th>To</Th><Th>Subject</Th><Th>Status</Th></tr></thead><tbody>{rows.map((r) => (
-        <tr key={r.id}><Td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</Td><Td>{r.toAddress}</Td><Td>{r.title}</Td><Td><Badge tone={r.status === "sent" ? "success" : r.status === "failed" ? "danger" : "neutral"}>{r.status}</Badge>{r.error && <span className="ml-2 text-xs text-danger">{r.error}</span>}</Td></tr>))}</tbody></Table>}
+      {rows.length === 0 ? <EmptyState title="No notifications yet" /> : <Table><thead><tr><Th>When</Th><Th>Channel</Th><Th>To</Th><Th>Subject</Th><Th>Status</Th></tr></thead><tbody>{rows.map((r) => (
+        <tr key={r.id}><Td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</Td><Td>{r.channel}</Td><Td>{r.toAddress}</Td><Td>{r.title}</Td><Td><Badge tone={r.status === "sent" ? "success" : r.status === "failed" ? "danger" : "neutral"}>{r.status}</Badge>{r.error && <span className="ml-2 text-xs text-danger">{r.error}</span>}</Td></tr>))}</tbody></Table>}
     </div>
   );
 }

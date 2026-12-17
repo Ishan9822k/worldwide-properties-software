@@ -53,9 +53,10 @@ export async function getSession(): Promise<Session | null> {
 
 export async function requireSession(opts: { staff?: boolean; role?: Role } = {}): Promise<Session> {
   const s = await getSession();
-  if (!s) redirect("/login");
-  if (opts.staff && !isStaff(s.role)) redirect(s.role === "associate" ? "/associate" : "/login");
-  if (opts.role && s.role !== opts.role) redirect("/login");
+  const home = opts.role === "customer" ? "/customer/login" : opts.role === "associate" ? "/associate/login" : "/login";
+  if (!s) redirect(home);
+  if (opts.staff && !isStaff(s.role)) redirect(s.role === "associate" ? "/associate" : s.role === "customer" ? "/customer" : "/login");
+  if (opts.role && s.role !== opts.role) redirect(home);
   return s;
 }
 

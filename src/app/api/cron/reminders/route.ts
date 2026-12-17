@@ -31,19 +31,19 @@ export async function POST(req: Request) {
   if (!authorised(req)) return new Response("Unauthorized", { status: 401 });
   let overdue = 0, followUps = 0;
   const dues = await q(sql`
-    select c.email, c.name as customer, b.booking_no, min(i.due_date)::text as due, sum(i.amount - i.paid_amount)::bigint as amt
+    select c.email, c.phone, c.name as customer, b.booking_no, min(i.due_date)::text as due, sum(i.amount - i.paid_amount)::bigint as amt
     from installments i join bookings b on b.id = i.booking_id and b.status='active' join customers c on c.id = b.customer_id
-    where i.status in ('pending','partial') and i.due_date < current_date and c.email is not null group by c.id, c.email, c.name, b.id, b.booking_no`);
+    where i.status in ('pending','partial') and i.due_date < current_date and c.email is not null group by c.id, c.email, c.phone, c.name, b.id, b.booking_no`);
   for (const d of dues) {
-    const r = await notify({ key: "overdue_reminder", to: String(d.email), vars: { customer: String(d.customer), amount: formatINR(Number(d.amt), { decimals: true }), dueDate: formatDate(String(d.due)), bookingNo: String(d.booking_no) }, dedupeHours: 20, dedupeSubject: `Payment reminder — booking ${d.booking_no}` });
+    const r = await notify({ key: "overdue_reminder", to: String(d.email), phone: d.phone ? String(d.phone) : null, vars: { customer: String(d.customer), amount: formatINR(Number(d.amt), { decimals: true }), dueDate: formatDate(String(d.due)), bookingNo: String(d.booking_no) }, dedupeHours: 20, dedupeSubject: `Payment reminder — booking ${d.booking_no}` });
     if (r === "sent" || r === "logged") overdue++;
   }
   const fu = await q(sql`
-    select u.id, u.email, u.name, count(*)::int as n, string_agg(l.name, ', ') as leads
+    select u.id, u.email, u.phone, u.name, count(*)::int as n, string_agg(l.name, ', ') as leads
     from leads l join users u on u.id = l.associate_id
-    where l.deleted_at is null and l.status not in ('booked','lost') and l.next_follow_up <= now() + interval '1 day' group by u.id, u.email, u.name`);
+    where l.deleted_at is null and l.status not in ('booked','lost') and l.next_follow_up <= now() + interval '1 day' group by u.id, u.email, u.phone, u.name`);
   for (const f of fu) {
-    const r = await notify({ key: "follow_up_reminder", to: String(f.email), userId: String(f.id), vars: { associate: String(f.name), count: Number(f.n), leads: String(f.leads) }, dedupeHours: 20 });
+    const r = await notify({ key: "follow_up_reminder", to: String(f.email), phone: f.phone ? String(f.phone) : null, userId: String(f.id), vars: { associate: String(f.name), count: Number(f.n), leads: String(f.leads) }, dedupeHours: 20 });
     if (r === "sent" || r === "logged") followUps++;
   }
   return Response.json({ overdueReminders: overdue, followUpDigests: followUps });

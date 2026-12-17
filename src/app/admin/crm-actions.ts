@@ -37,3 +37,13 @@ export async function convertLeadAction(id: string) {
     return r;
   });
 }
+
+export async function enableCustomerAccessAction(customerId: string) {
+  return safely(async () => {
+    const actor = await actorFor("users.manage");
+    const { enableCustomerAccess } = await import("@/data/customer-portal");
+    const r = await enableCustomerAccess(actor, z.string().uuid().parse(customerId));
+    revalidatePath(`/admin/customers/${customerId}`);
+    return r;
+  });
+}

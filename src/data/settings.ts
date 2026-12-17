@@ -6,11 +6,14 @@ import { audit, type Actor } from "./common";
 export type Company = { name: string; address: string; phone: string; email: string; gstin: string; receiptFooter: string };
 export type Numbering = { receipt: string; booking: string; voucher: string };
 export type Lists = { leadSources: string[] };
+/** Which extra channels are switched on (email is always on). Each also needs its gateway env vars. */
+export type Channels = { sms: boolean; whatsapp: boolean };
 
 export const DEFAULTS = {
   company: { name: "PropertyHub Realty", address: "Pune, Maharashtra", phone: "", email: "", gstin: "", receiptFooter: "This is a computer-generated receipt. Subject to realisation of cheque/instrument." } as Company,
   numbering: { receipt: "RCP", booking: "BK", voucher: "PAY" } as Numbering,
   lists: { leadSources: ["Referral", "Walk-in", "Facebook", "Hoarding", "Website", "Other"] } as Lists,
+  channels: { sms: false, whatsapp: false } as Channels,
   templates: {} as Partial<Record<TemplateKey, Template>>,
 };
 export type SettingKey = keyof typeof DEFAULTS;

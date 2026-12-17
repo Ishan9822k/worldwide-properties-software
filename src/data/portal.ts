@@ -80,3 +80,25 @@ export async function myProfile(actor: Actor) {
   const [row] = await db.select({ u: schema.users, a: schema.associates }).from(schema.users).innerJoin(schema.associates, eq(schema.associates.userId, schema.users.id)).where(eq(schema.users.id, me(actor)));
   return { name: row.u.name, email: row.u.email, phone: row.u.phone, language: row.u.language, code: row.a.associateCode, pan: row.a.pan, aadhaarMasked: row.a.aadhaarMasked, address: row.a.address, joinedOn: row.a.joinedOn, hasBank: !!row.a.bankDetailsEnc };
 }
+
+/** The signed-in associate's downline (only when multi-level is enabled): aggregate totals per member — NEVER their customers, leads or payments. */
+export async function myTeam(actor: Actor) {
+  const id = me(actor);
+  const db = await getDb();
+  const { getCommissionSettings } = await import("./commission");
+  const s = await getCommissionSettings(db);
+  if (!s.multiLevel) return { enabled: false as const, members: [], overrideTotal: 0 };
+  const r = await db.execute(sql`
+    with recursive t as (
+      select a.user_id, 1 depth, array[a.user_id] path from associates a where a.parent_associate_id = ${id}
+      union all
+      select a.user_id, t.depth + 1, t.path || a.user_id from associates a join t on a.parent_associate_id = t.user_id where t.depth < ${s.maxLevels} and not a.user_id = any(t.path))
+    select t.user_id mid, u.name, a.associate_code code, t.depth,
+      (select count(*) from bookings b where b.associate_id = t.user_id and b.status <> 'cancelled')::int deals,
+      (select coalesce(sum(b.total_price),0) from bookings b where b.associate_id = t.user_id and b.status <> 'cancelled') sales,
+      (select coalesce(sum(e.amount),0) from commission_entries e join bookings b on b.id = e.booking_id where e.associate_id = ${id} and e.level > 0 and e.status <> 'reversed' and b.associate_id = t.user_id) override
+    from t join users u on u.id = t.user_id join associates a on a.user_id = t.user_id order by t.depth, a.associate_code`);
+  const rows = (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as { mid: string; name: string; code: string; depth: number; deals: number; sales: string; override: string }[];
+  const members = rows.map((x) => ({ id: x.mid, name: x.name, code: x.code, level: Number(x.depth), deals: Number(x.deals), sales: Number(x.sales), override: Number(x.override) }));
+  return { enabled: true as const, members, overrideTotal: members.reduce((a, m) => a + m.override, 0) };
+}

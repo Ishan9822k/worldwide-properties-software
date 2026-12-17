@@ -2,7 +2,7 @@
 
 Property / plots sales management for a business that sells through **associates**. Admin console, associate portal, transactional bookings and payments, numbered PDF receipts, audit trail. INR (₹, Indian grouping), DD/MM/YYYY, Asia/Kolkata.
 
-> **Status: Phases 1–3 complete** (foundation; associate portal + commission engine; CRM, reports, notifications, settings). Phase 4 (customer portal, multi-level UI, WhatsApp/SMS, PWA, Marathi, a11y) is not built — see [Roadmap](#roadmap).
+> **Status: all four phases built.** Open items are listed under [Known gaps](#known-gaps-phases-14) — notably Postgres RLS, WhatsApp/SMS provider wiring (needs your gateway), and a Marathi translation of admin screens.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js (webpack) |
-| `npm test` | Vitest — 63 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
+| `npm test` | Vitest — 81 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
 | `npm run typecheck` / `npm run lint` | tsc / ESLint |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Apply migrations / seed demo / wipe + reseed (refuses if `DATABASE_URL` is set) |
@@ -96,6 +96,14 @@ Configured entirely from the UI; no code changes needed. Pure logic lives in `sr
 - **Notifications**: a payment email to the customer and a payout email to the associate are sent *after* the transaction commits and can never roll back or block a payment; replays of an idempotent request don't re-send. Set `SMTP_URL` (and `MAIL_FROM`) to deliver; without it messages are recorded as `logged` in the log. 
 - **Daily reminders**: `POST /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` (disabled unless `CRON_SECRET` is set). Sends overdue-instalment reminders to customers with an email and follow-up digests to associates; each recipient at most once per 20 hours. Schedule it with any cron service.
 
+## Phase 4 — customer portal, team, channels, PWA, Marathi
+- **Customer portal** (`/customer`): admin enables access from the customer's page (their email is the login; a one-time password is shown once). Customers see only their own bookings, payment schedule (with overdue flags), payments and receipt PDFs, and can change password / language. Every query resolves the customer from the session; another customer's booking or receipt returns 404. Demo logins are printed by `npm run db:reset`.
+- **My Team** (associate) and **Admin → Associates → Hierarchy**: when multi-level commission is ON, an associate sees their downline's *aggregate* sales and the override they earned from each member — never the downline's customers, leads or payments. When OFF, the team page says so.
+- **SMS / WhatsApp**: Settings → SMS / WhatsApp switches channels on. Messages go through a generic HTTPS gateway (`SMS_GATEWAY_URL`/`WHATSAPP_GATEWAY_URL` + `_TOKEN`) that receives `{channel, to, message}` — put a small adapter for Twilio / MSG91 / Gupshup / your WhatsApp Business provider in front. Without a gateway messages are recorded as `logged`. **Not tested against any real provider.** Indian SMS needs DLT registration and WhatsApp Business needs pre-approved templates — check template wording first.
+- **PWA**: web manifest + icons, installable on phones; the service worker caches only build assets and an offline page. Authenticated pages and downloads are never cached (privacy on shared devices). Generated icons are simple placeholders — replace `public/icons/*` with your logo.
+- **Marathi**: portal screens (associate and customer navigation, home, commission, team, customer booking/payments, profile) are translated; a user's language is saved on their account. **Admin screens, validation messages, PDFs and emails are English only.** Translations were written by an AI and should be reviewed by a native speaker.
+- **Accessibility**: skip-to-content links, labelled navigation landmarks, `aria-current`/`aria-pressed`, progress bars with values, visible focus, reduced-motion support. **No formal audit (axe/screen-reader) was run.**
+
 ## Admin quick guide
 1. **Projects → New project**, then open it and **Bulk import units** (CSV: `unit_no, area, base_price` + optional `type, area_unit, facing, extra_charges`; prices in ₹).
 2. **Customers → Add customer**; choose the associate who brought them (or Direct).
@@ -107,10 +115,11 @@ Configured entirely from the UI; no code changes needed. Pure logic lives in `sr
 Production: use your Postgres provider's PITR/daily backups (Supabase: Database → Backups) and periodically `pg_dump`. Dev data lives in `.data/pglite` (delete to reset). A full admin data-export screen is planned (Phase 3 reports/exports).
 
 ## Roadmap
+- ~~**Phase 4**~~ ✔ customer portal, team + hierarchy views, SMS/WhatsApp gateway channels, PWA, Marathi (portals), a11y pass.
 - ~~**Phase 3**~~ ✔ leads board, reports + exports, email notifications + templates, settings, reminders job. Not done: drag-and-drop on the board (stage is changed via a dropdown), scheduled/emailed reports, saved report filters, Excel import of leads, in-app notification bell, WhatsApp/SMS (Phase 4).
 - ~~**Phase 2**~~ ✔ associate portal, commission engine, simulator, clawback, payouts/vouchers, statements, isolation tests. Remaining from Phase 2: Postgres RLS, associate booking *requests* with admin approval, PDF statements (Excel only), "My Team" screen.
 - **Phase 3** — leads/CRM kanban, reports + Excel/PDF export, email notifications with templates, settings screens.
 - **Phase 4** — customer portal, multi-level hierarchy UI, WhatsApp/SMS adapters, scheduled reports, PWA, complete Marathi translations, 2FA, performance/a11y pass.
 
-## Known gaps (Phases 1–2)
-Postgres RLS, associate booking requests, "My Team" view and multi-level hierarchy tree UI, commission PDF statements, commission dates in lists show the time the entry was created (not the payment date), Marathi UI strings, PWA manifest, Excel import (CSV only), 2FA, forgot-password, settings screens, Playwright e2e tests (manual browser verification was done instead), unit/booking PDF forms.
+## Known gaps (Phases 1–4)
+Marathi for admin screens/PDFs/emails, real-provider testing of SMS/WhatsApp, formal accessibility audit, Playwright end-to-end tests (none exist; coverage is Vitest + manual browser checks), Postgres RLS, associate booking requests, "My Team" view and multi-level hierarchy tree UI, commission PDF statements, commission dates in lists show the time the entry was created (not the payment date), Marathi UI strings, PWA manifest, Excel import (CSV only), 2FA, forgot-password, settings screens, Playwright e2e tests (manual browser verification was done instead), unit/booking PDF forms.
