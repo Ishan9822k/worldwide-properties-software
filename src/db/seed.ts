@@ -38,7 +38,7 @@ export async function seed() {
   // Associates — two small hierarchies (used when multi-level is enabled in Phase 4).
   const assocNames = ["Ramesh Patil", "Suresh Jadhav", "Anita Deshmukh", "Vikram Shinde", "Pallavi Kulkarni", "Nitin More", "Seema Pawar", "Ganesh Kale"];
   const assocUsers = await db.insert(schema.users).values(
-    assocNames.map((n, i) => ({ role: "associate" as const, name: n, email: `associate${i + 1}@propertyhub.demo`, phone: phone(), passwordHash: hash, language: i % 3 === 0 ? "mr" : "en" })),
+    assocNames.map((n, i) => ({ role: "associate" as const, name: n, email: `associate${i + 1}@propertyhub.demo`, phone: phone(), passwordHash: hash, language: "en" })),
   ).returning();
   const parents = [null, 0, 0, null, 3, 3, 1, null];
   await db.insert(schema.associates).values(
