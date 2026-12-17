@@ -22,8 +22,8 @@ export default async function ProjectsPage() {
             return (
               <Link key={p.id} href={`/admin/projects/${p.id}`} className="group">
                 <Card className="overflow-hidden transition-all group-hover:-translate-y-0.5 group-hover:shadow-lg">
-                  <div className="relative h-32 bg-gradient-to-br from-[#14213d] via-[#1d3157] to-[#b8893a]/70 p-4">
-                    <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 14px)" }} />
+                  <div className="relative h-40 bg-gradient-to-br from-[#14213d] via-[#1d3157] to-[#b8893a]/70 p-4">
+                    {p.banner_url ? (<>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={p.banner_url} alt={`${p.name} photo`} className="absolute inset-0 size-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" /></>) : <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 14px)" }} />}
                     <div className="relative flex items-start justify-between text-white"><span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs capitalize backdrop-blur">{p.type}</span><StatusBadge status={p.status} /></div>
                     <p className="absolute bottom-3 left-4 right-4 font-display text-xl text-white">{p.name}</p>
                   </div>

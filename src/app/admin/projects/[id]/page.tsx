@@ -3,6 +3,7 @@ import { getProjectWithUnits } from "@/data/queries";
 import { Card, PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { UnitGrid } from "@/components/unit-grid";
 import { ImportUnits } from "@/components/import-units";
+import { ProjectImage } from "@/components/project-image";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { formatINRCompact } from "@/lib/money";
@@ -29,6 +30,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <StatCard label="Booked / Sold" value={`${count("booked")} / ${count("sold")}`} />
         <StatCard label="Collected" value={formatINRCompact(collected)} sub={`of ${formatINRCompact(sold.reduce((a, u) => a + (u.booking_total ?? 0), 0))} booked value`} />
       </div>
+      <ProjectImage projectId={project.id} name={project.name} url={project.bannerUrl} canWrite={canWrite} />
       {project.description && <p className="mb-6 max-w-3xl text-sm text-muted">{project.description}</p>}
       <Card className="mb-6 p-5">
         <h2 className="mb-4 text-xl">Inventory map</h2>

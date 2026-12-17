@@ -8,6 +8,7 @@ import { actorFor, safely, type ActionResult } from "@/lib/action";
 import { audit, DomainError } from "@/data/common";
 import { cancelBooking, createBooking, holdUnit, recordPayment, releaseUnit, reversePayment } from "@/data/sales";
 import { toPaise } from "@/lib/money";
+import { removeProjectImage, setProjectImage } from "@/data/project-images";
 
 const rupees = z.coerce.number().min(0).max(100_000_000_00);
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date");
@@ -39,10 +40,27 @@ export async function createProjectAction(_: unknown, form: FormData): Promise<A
     const [p] = await db.insert(schema.projects).values({ ...v, slug, state: "Maharashtra" }).returning();
     await audit(db, actor, "project.create", "project", p.id, null, p);
     id = p.id;
+    const image = form.get("image");
+    if (image instanceof File && image.size > 0) await setProjectImage(actor, p.id, image, db);
   });
   if (!res.ok) return res;
   revalidatePath("/admin/projects");
   redirect(`/admin/projects/${id}`);
+}
+
+export async function setProjectImageAction(projectId: string, _: unknown, form: FormData): Promise<ActionResult> {
+  const res = await safely(async () => {
+    const actor = await actorFor("inventory.write");
+    await setProjectImage(actor, z.string().uuid().parse(projectId), form.get("image") as File);
+  });
+  revalidatePath("/admin/projects"); revalidatePath(`/admin/projects/${projectId}`);
+  return res;
+}
+
+export async function removeProjectImageAction(projectId: string): Promise<ActionResult> {
+  const res = await safely(async () => { const actor = await actorFor("inventory.write"); await removeProjectImage(actor, z.string().uuid().parse(projectId)); });
+  revalidatePath("/admin/projects"); revalidatePath(`/admin/projects/${projectId}`);
+  return res;
 }
 
 /** CSV columns: unit_no,type,area,area_unit,facing,base_price,extra_charges  (prices in ₹, area as a number). */

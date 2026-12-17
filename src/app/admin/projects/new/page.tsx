@@ -21,6 +21,7 @@ export default async function NewProject() {
               <FormField label="Status" name="status"><Select name="status" defaultValue="ongoing"><option value="upcoming">Upcoming</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></Select></FormField>
               <FormField label="City" name="city"><Input name="city" placeholder="Pune" /></FormField>
               <FormField label="Location / locality" name="location"><Input name="location" placeholder="Hinjewadi Phase 3" /></FormField>
+              <div className="sm:col-span-2"><FormField label="Photo (optional)" name="image" hint="JPG, PNG or WebP, up to 3 MB. Shown on the project card."><input type="file" name="image" accept="image/jpeg,image/png,image/webp" className="text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-surface-2 file:px-3 file:py-1.5" /></FormField></div>
               <div className="sm:col-span-2"><FormField label="Description" name="description"><Textarea name="description" /></FormField></div>
             </div>
         </ActionForm>

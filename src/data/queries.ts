@@ -17,8 +17,8 @@ async function raw<T>(q: SQL): Promise<T[]> {
 /* ───── Projects & units ───── */
 
 export async function listProjects() {
-  return raw<{ id: string; name: string; type: string; city: string | null; location: string | null; status: string; total: number; available: number; hold: number; booked: number; sold: number }>(sql`
-    select p.id, p.name, p.type, p.city, p.location, p.status,
+  return raw<{ id: string; name: string; banner_url: string | null; type: string; city: string | null; location: string | null; status: string; total: number; available: number; hold: number; booked: number; sold: number }>(sql`
+    select p.id, p.name, p.banner_url, p.type, p.city, p.location, p.status,
       count(u.id)::int total,
       (count(*) filter (where u.status='available'))::int available,
       (count(*) filter (where u.status='hold'))::int hold,

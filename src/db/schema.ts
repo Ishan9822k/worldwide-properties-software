@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { customType } from "drizzle-orm/pg-core";
 import {
   bigint,
   boolean,
@@ -183,6 +184,19 @@ export const leadActivities = pgTable("lead_activities", {
   outcome: text("outcome"),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),
+});
+
+/** Project cover photo. Bytes live in their own table so everyday project queries never drag image data along. */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array | string }>({
+  dataType: () => "bytea",
+  toDriver: (v) => v,
+  fromDriver: (v) => (Buffer.isBuffer(v) ? v : typeof v === "string" ? Buffer.from(v.replace(/^\\x/, ""), "hex") : Buffer.from(v)),
+});
+export const projectImages = pgTable("project_images", {
+  projectId: uuid("project_id").primaryKey().references(() => projects.id),
+  mime: varchar("mime", { length: 30 }).notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: updatedAt(),
 });
 
 /* ────── Sales ────── */
