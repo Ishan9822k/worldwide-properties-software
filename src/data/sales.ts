@@ -3,6 +3,7 @@ import { getDb, schema, type Executor } from "@/db";
 import { addDays } from "@/lib/format";
 import { splitByPercent } from "@/lib/money";
 import { assertBookingVisible } from "./scope";
+import { accrue, clawbackForBooking, clawbackForPayment } from "./commission";
 import { audit, DomainError, financialYear, nextNumber, type Actor } from "./common";
 
 type PaymentMode = (typeof schema.paymentModeEnum.enumValues)[number];
@@ -60,6 +61,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput) {
       })
       .returning();
 
+    await accrue(tx, booking, { kind: "booking" }, actor); // booking-trigger commission (no-op for payment/milestone rules)
     await buildInstallments(tx, booking.id, total, input.bookingDate, input.paymentPlanId ?? null);
     await tx.update(schema.units).set({ status: "booked", holdUntil: null, holdBy: null, updatedAt: new Date() }).where(eq(schema.units.id, unit.id));
     await audit(tx, actor, "booking.create", "booking", booking.id, null, booking);
@@ -134,6 +136,7 @@ async function applyPayment(tx: Executor, actor: Actor, input: RecordPaymentInpu
   const outstanding = open.reduce((s, i) => s + (i.amount - i.paidAmount), 0);
   if (input.amount > outstanding) throw new DomainError("Payment exceeds the outstanding balance on this booking");
 
+  const [{ paidBefore }] = await tx.select({ paidBefore: sql<number>`coalesce(sum(${schema.payments.amount}),0)::bigint` }).from(schema.payments).where(and(eq(schema.payments.bookingId, booking.id), eq(schema.payments.status, "received")));
   const receiptNo = await nextNumber(tx, `receipt-${financialYear()}`, `RCP/${financialYear()}/`, 6);
   const [payment] = await tx.insert(schema.payments).values({
     bookingId: booking.id,
@@ -167,7 +170,7 @@ async function applyPayment(tx: Executor, actor: Actor, input: RecordPaymentInpu
     await tx.update(schema.units).set({ status: "sold", updatedAt: new Date() }).where(eq(schema.units.id, booking.unitId));
   }
   await audit(tx, actor, "payment.record", "payment", payment.id, null, payment);
-  // Phase 2 hook: commission entries are created here, inside this same transaction.
+  await accrue(tx, booking, { kind: "payment", payment, paidBefore: Number(paidBefore) }, actor); // same transaction as the money
   return payment;
 }
 
@@ -193,7 +196,7 @@ export async function reversePayment(actor: Actor, paymentId: string, reason: st
     }
     const [updated] = await tx.update(schema.payments).set({ status: "reversed", reversedAt: new Date(), reversalReason: reason }).where(eq(schema.payments.id, p.id)).returning();
     await audit(tx, actor, "payment.reverse", "payment", p.id, p, updated);
-    // Phase 2 hook: commission clawback entries are created here.
+    await clawbackForPayment(tx, actor, p.id, `payment ${p.receiptNo} reversed (${reason})`);
     return updated;
   });
 }
@@ -218,7 +221,7 @@ export async function cancelBooking(actor: Actor, bookingId: string, opts: { rea
     await tx.update(schema.installments).set({ status: "cancelled" }).where(and(eq(schema.installments.bookingId, b.id), sql`${schema.installments.status} <> 'paid'`));
     await tx.update(schema.units).set({ status: "available", updatedAt: new Date() }).where(eq(schema.units.id, b.unitId));
     await audit(tx, actor, "booking.cancel", "booking", b.id, b, updated);
-    // Phase 2 hook: commission clawback for this booking.
+    await clawbackForBooking(tx, actor, b.id, `booking ${b.bookingNo} cancelled (${opts.reason})`);
     return { booking: updated, refund };
   });
 }

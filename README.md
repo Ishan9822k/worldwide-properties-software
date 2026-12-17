@@ -2,7 +2,7 @@
 
 Property / plots sales management for a business that sells through **associates**. Admin console, associate portal, transactional bookings and payments, numbered PDF receipts, audit trail. INR (₹, Indian grouping), DD/MM/YYYY, Asia/Kolkata.
 
-> **Status: Phase 1 (Foundation) complete.** Phases 2–4 (associate portal + commission engine, CRM + reports, customer portal + extras) are not built yet — see [Roadmap](#roadmap).
+> **Status: Phases 1–2 complete** (foundation; associate portal + commission engine). Phases 3–4 (CRM kanban/reports/email, customer portal + extras) are not built — see [Roadmap](#roadmap).
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js (webpack) |
-| `npm test` | Vitest (money, numbering, bookings, payments, isolation) |
+| `npm test` | Vitest — 49 tests: money, numbering, bookings, payments, commission engine, accrual/clawback/payouts, associate isolation |
 | `npm run typecheck` / `npm run lint` | tsc / ESLint |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Apply migrations / seed demo / wipe + reseed (refuses if `DATABASE_URL` is set) |
@@ -25,7 +25,7 @@ npm run dev          # http://localhost:3000
 ### Demo logins (development only) — password `Demo@1234`
 - Admin: `admin@propertyhub.demo` → `/login`
 - Accounts: `accounts@propertyhub.demo` → `/login`
-- Associates: `associate1@propertyhub.demo` … `associate8@propertyhub.demo` → `/associate/login`
+- Associates: `associate1@propertyhub.demo` … `associate8@propertyhub.demo` → `/associate/login` (associates 1 and 2 have received payouts; 6/7 and 3/4 show hierarchy)
 
 ### Environment variables
 | Var | Purpose |
@@ -62,16 +62,32 @@ Key decisions
 
 ### Associate data isolation
 Isolation is enforced **in the application data layer** (`src/data/scope.ts`): every customer/booking/payment read resolves the actor's visible associate ids and applies them as a SQL predicate; single-record fetches use the same predicate and answer "not found" (never "forbidden") so IDs can't be probed. Tests in `tests/sales.test.ts` prove an associate cannot fetch another associate's booking by exact ID.
-Postgres Row Level Security policies are **not yet added** — planned for Phase 2 alongside the associate portal (needed if you connect directly via Supabase client libraries).
+The associate portal uses a separate data module (`src/data/portal.ts`) where the associate id comes only from the session, never from input; vouchers/statements are fetched by session id and answer 404 for anyone else's. `tests/isolation.test.ts` proves this for customers, bookings, payments, leads, commission balances and PDFs.
+**Postgres Row Level Security policies are still NOT implemented** (the app connects as one database user, so RLS would need per-request role/GUC plumbing). Do not expose the database directly to clients (e.g. Supabase client libraries) until RLS is added.
 
 ### Role / permission matrix
 | Capability | Admin | Accounts | Associate | Customer |
 |---|:-:|:-:|:-:|:-:|
 | Inventory read / write | ✔ / ✔ | ✔ / – | ✔ / – | – |
-| Customers read / write | ✔ / ✔ | ✔ / – | own only / own | – |
+| Customers read / write | ✔ / ✔ | ✔ / – | own only / own (via portal) | – |
+| Associates, commission rules & settings | ✔ | – | – | – |
+| Approve commission, payouts | ✔ | ✔ | – | – |
+| Own leads, ledger, vouchers, statement | – | – | ✔ | – |
 | Bookings create / cancel | ✔ / ✔ | – | – | – |
 | Payments record / reverse | ✔ / ✔ | ✔ / ✔ | – | – |
 | Audit log, settings, users | ✔ | – | – | – |
+
+## Commission engine (Admin → Commission)
+Configured entirely from the UI; no code changes needed. Pure logic lives in `src/lib/commission.ts` (unit-tested); DB wiring in `src/data/commission.ts`.
+- **Rules**: percentage, fixed per unit, fixed per area, or slab (by units sold or sales value per financial year; *all* = reached tier applies to the whole sale, *incremental* = value bands). Scope: global / project / unit type / one associate — **most specific wins**, then latest effective date. The rule is chosen at the **booking date**.
+- **Triggers**: on booking, on every payment (proportional to money received), or on milestones (e.g. 25/50/100% collected — released in steps).
+- **Never rewrites history**: editing a rule publishes a *new version* and retires the old one the day before; every entry stores a snapshot of the rule used and a plain-language explanation.
+- **Lifecycle**: `earned` (awaiting approval) → `payable` (approved) → `paid`; admin can `hold`/release. Auto-approve is a setting.
+- **Atomic**: commission is created inside the same DB transaction as the booking/payment.
+- **Clawback**: reversing a payment or cancelling a booking creates negative entries. Unpaid commission simply cancels out; already-paid commission becomes a negative payable balance that is netted against the associate's next payout.
+- **Multi-level** (setting, default OFF): upline associates earn the rule's per-level override %, up to N levels. Admin sees the downline tree; an associate sees only their own data.
+- **Payouts**: pays all payable entries (net of clawbacks), applies TDS from settings, numbers the voucher (`PAY/2026-27/00001`), generates a PDF voucher and an Excel statement. **TDS rate/threshold are configuration, not built-in tax law — confirm with your CA.**
+- **Simulator**: enter a sale to see the rule applied and every step of the release schedule.
 
 ## Admin quick guide
 1. **Projects → New project**, then open it and **Bulk import units** (CSV: `unit_no, area, base_price` + optional `type, area_unit, facing, extra_charges`; prices in ₹).
@@ -84,9 +100,9 @@ Postgres Row Level Security policies are **not yet added** — planned for Phase
 Production: use your Postgres provider's PITR/daily backups (Supabase: Database → Backups) and periodically `pg_dump`. Dev data lives in `.data/pglite` (delete to reset). A full admin data-export screen is planned (Phase 3 reports/exports).
 
 ## Roadmap
-- **Phase 2** — associate portal (home, leads, customers, ledger), commission rules engine + simulator + clawback + payouts/vouchers + statements, Postgres RLS, isolation tests for commission/payments.
+- ~~**Phase 2**~~ ✔ associate portal, commission engine, simulator, clawback, payouts/vouchers, statements, isolation tests. Remaining from Phase 2: Postgres RLS, associate booking *requests* with admin approval, PDF statements (Excel only), "My Team" screen.
 - **Phase 3** — leads/CRM kanban, reports + Excel/PDF export, email notifications with templates, settings screens.
 - **Phase 4** — customer portal, multi-level hierarchy UI, WhatsApp/SMS adapters, scheduled reports, PWA, complete Marathi translations, 2FA, performance/a11y pass.
 
-## Known gaps in Phase 1
-Marathi UI strings, PWA manifest, Excel import (CSV only), 2FA, forgot-password, settings screens, Playwright e2e tests (manual browser verification was done instead), unit/booking PDF forms.
+## Known gaps (Phases 1–2)
+Postgres RLS, associate booking requests, "My Team" view and multi-level hierarchy tree UI, commission PDF statements, commission dates in lists show the time the entry was created (not the payment date), Marathi UI strings, PWA manifest, Excel import (CSV only), 2FA, forgot-password, settings screens, Playwright e2e tests (manual browser verification was done instead), unit/booking PDF forms.

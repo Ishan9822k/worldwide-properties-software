@@ -311,6 +311,8 @@ export const commissionEntries = pgTable(
     bookingId: uuid("booking_id").notNull().references(() => bookings.id),
     paymentId: uuid("payment_id").references(() => payments.id),
     level: integer("level").notNull().default(0),
+    /** For clawback entries: the original entry this one reverses (prevents double clawback). */
+    reversesEntryId: uuid("reverses_entry_id"),
     ruleId: uuid("rule_id").references(() => commissionRules.id),
     /** Immutable copy of the rule used â€” history is never rewritten. */
     ruleSnapshot: jsonb("rule_snapshot"),

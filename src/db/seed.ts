@@ -5,6 +5,7 @@ import { createBooking, holdUnit, recordPayment, cancelBooking } from "@/data/sa
 import { encryptField, maskAadhaar } from "@/lib/crypto";
 import { addDays, todayIST } from "@/lib/format";
 import type { Actor } from "@/data/common";
+import { createPayout, saveCommissionSettings, setEntriesStatus } from "@/data/commission";
 
 export const DEMO_PASSWORD = "Demo@1234";
 
@@ -86,6 +87,15 @@ export async function seed() {
     unitIds.push(...inserted);
   }
 
+  // Commission rules (demo values — your policy is configured in Admin → Commission).
+  const villas = (await db.select().from(schema.projects)).find((p) => p.slug === "sahyadri-villas")!;
+  await db.insert(schema.commissionRules).values([
+    { name: "Standard 2% on collections", scope: "global", calcType: "percent", value: 200, trigger: "payment", effectiveFrom: addDays(today, -400), levelOverrides: [100, 50] },
+    { name: "Sahyadri Villas 3% by milestones", scope: "project", scopeRef: villas.id, calcType: "percent", value: 300, trigger: "milestone", milestones: [25, 50, 100], effectiveFrom: addDays(today, -400) },
+    { name: "Top performer fixed bonus rate", scope: "associate", scopeRef: assocUsers[0].id, calcType: "percent", value: 250, trigger: "payment", effectiveFrom: addDays(today, -400) },
+  ]);
+  await saveCommissionSettings(actor, { multiLevel: false, maxLevels: 3, autoApprove: false, tdsBps: 200, tdsThresholdPaise: 3000000 }); // demo TDS values only
+
   // 40 customers: ~70% via associates.
   const custRows = Array.from({ length: 40 }, (_, i) => {
     const viaAssoc = i % 10 < 7;
@@ -136,6 +146,14 @@ export async function seed() {
   // One cancellation, and two units on hold.
   await cancelBooking(actor, bookings[27].id, { reason: "Customer unable to arrange funds", charges: 50000 });
   for (const u of shuffled.slice(28, 30)) await holdUnit(actor, u.id, 48);
+
+  // Approve most commission, pay two associates (so ledgers, payouts and a few negative/held cases all show).
+  const all = await db.select().from(schema.commissionEntries);
+  const approve = all.filter((e) => e.status === "earned" && e.amount > 0).slice(0, Math.floor(all.length * 0.7)).map((e) => e.id);
+  await setEntriesStatus(actor, approve, "payable");
+  for (const a of [assocUsers[0], assocUsers[1]]) {
+    try { await createPayout(actor, { associateId: a.id, mode: "bank_transfer", paidOn: addDays(today, -3), referenceNo: `UTR${int(100000, 999999)}` }); } catch { /* nothing payable */ }
+  }
 
   // Leads for associates.
   const stages = ["new", "contacted", "site_visit", "negotiation", "lost"] as const;

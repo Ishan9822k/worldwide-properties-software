@@ -1,0 +1,82 @@
+import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { audit, DomainError, type Actor } from "./common";
+import { balances } from "./commission";
+
+/** Every function here is for the signed-in associate ONLY: the id always comes from `actor`, never from arguments. */
+function me(actor: Actor): string {
+  if (actor.role !== "associate") throw new DomainError("Associates only", "forbidden");
+  return actor.id;
+}
+
+export async function homeStats(actor: Actor) {
+  const id = me(actor);
+  const db = await getDb();
+  const [s] = await db.select({ deals: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${schema.bookings.totalPrice}),0)` }).from(schema.bookings).where(and(eq(schema.bookings.associateId, id), sql`${schema.bookings.status} <> 'cancelled'`));
+  const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.customers).where(and(eq(schema.customers.associateId, id), isNull(schema.customers.deletedAt)));
+  const [f] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.leads).where(and(eq(schema.leads.associateId, id), isNull(schema.leads.deletedAt), sql`${schema.leads.status} not in ('booked','lost')`, lte(schema.leads.nextFollowUp, sql`now() + interval '1 day'`)));
+  const [due] = await db.select({ n: sql<number>`count(*)::int`, amt: sql<number>`coalesce(sum(${schema.installments.amount} - ${schema.installments.paidAmount}),0)` }).from(schema.installments)
+    .innerJoin(schema.bookings, eq(schema.bookings.id, schema.installments.bookingId))
+    .where(and(eq(schema.bookings.associateId, id), eq(schema.bookings.status, "active"), sql`${schema.installments.status} in ('pending','partial')`, sql`${schema.installments.dueDate} < current_date`));
+  return { deals: Number(s.deals), value: Number(s.value), customers: Number(c.n), followUps: Number(f.n), overdueCount: Number(due.n), overdueAmount: Number(due.amt), balance: await balances(db, id) };
+}
+
+export async function myLeads(actor: Actor) {
+  const db = await getDb();
+  return db.select().from(schema.leads).where(and(eq(schema.leads.associateId, me(actor)), isNull(schema.leads.deletedAt))).orderBy(asc(schema.leads.nextFollowUp), desc(schema.leads.createdAt));
+}
+
+export async function addLead(actor: Actor, v: { name: string; phone: string; interest?: string; source?: string; nextFollowUp?: Date | null; notes?: string }) {
+  const db = await getDb();
+  const [l] = await db.insert(schema.leads).values({ ...v, associateId: me(actor), status: "new" }).returning();
+  await audit(db, actor, "lead.create", "lead", l.id, null, l);
+  return l;
+}
+
+const STATUSES = ["new", "contacted", "site_visit", "negotiation", "lost"] as const; // 'booked' is set by the system on conversion
+export async function setLeadStatus(actor: Actor, leadId: string, status: (typeof STATUSES)[number]) {
+  if (!STATUSES.includes(status)) throw new DomainError("Invalid status");
+  const db = await getDb();
+  const res = await db.update(schema.leads).set({ status, updatedAt: new Date() }).where(and(eq(schema.leads.id, leadId), eq(schema.leads.associateId, me(actor)))).returning({ id: schema.leads.id });
+  if (!res.length) throw new DomainError("Lead not found", "not_found"); // other people's leads look nonexistent
+}
+
+export async function logLeadActivity(actor: Actor, leadId: string, v: { kind: "call" | "visit" | "note" | "follow_up"; outcome?: string; nextFollowUp?: Date | null }) {
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const [lead] = await tx.select().from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.associateId, me(actor))));
+    if (!lead) throw new DomainError("Lead not found", "not_found");
+    await tx.insert(schema.leadActivities).values({ leadId, kind: v.kind, outcome: v.outcome, createdBy: actor.id });
+    if (v.nextFollowUp !== undefined) await tx.update(schema.leads).set({ nextFollowUp: v.nextFollowUp, updatedAt: new Date() }).where(eq(schema.leads.id, leadId));
+  });
+}
+
+export async function addMyCustomer(actor: Actor, v: { name: string; phone: string; email?: string; address?: string; pan?: string; notes?: string }) {
+  const db = await getDb();
+  // source + owner are forced server-side: an associate can only ever create customers attributed to themselves.
+  const [c] = await db.insert(schema.customers).values({ ...v, source: "associate", associateId: me(actor) }).returning();
+  await audit(db, actor, "customer.create", "customer", c.id, null, c);
+  return c;
+}
+
+export async function inventoryFor(actor: Actor) {
+  me(actor);
+  const db = await getDb();
+  const r = await db.execute(sql`
+    select u.id, u.unit_no, u.type, u.area, u.area_unit, u.facing, u.total_price, p.id project_id, p.name project, p.city, p.location
+    from units u join projects p on p.id = u.project_id
+    where u.deleted_at is null and p.deleted_at is null and p.status <> 'archived' and (u.status = 'available' or (u.status='hold' and u.hold_until < now()))
+    order by p.name, u.unit_no`);
+  return (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as { id: string; unit_no: string; type: string; area: number; area_unit: string; facing: string | null; total_price: number; project_id: string; project: string; city: string | null; location: string | null }[];
+}
+
+export async function myPayouts(actor: Actor) {
+  const db = await getDb();
+  return db.select().from(schema.payouts).where(eq(schema.payouts.associateId, me(actor))).orderBy(desc(schema.payouts.createdAt));
+}
+
+export async function myProfile(actor: Actor) {
+  const db = await getDb();
+  const [row] = await db.select({ u: schema.users, a: schema.associates }).from(schema.users).innerJoin(schema.associates, eq(schema.associates.userId, schema.users.id)).where(eq(schema.users.id, me(actor)));
+  return { name: row.u.name, email: row.u.email, phone: row.u.phone, language: row.u.language, code: row.a.associateCode, pan: row.a.pan, aadhaarMasked: row.a.aadhaarMasked, address: row.a.address, joinedOn: row.a.joinedOn, hasBank: !!row.a.bankDetailsEnc };
+}

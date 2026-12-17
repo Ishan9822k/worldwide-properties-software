@@ -33,3 +33,12 @@ export async function safely<T>(fn: () => Promise<T>): Promise<ActionResult<T>> 
     return { ok: false, error: "Something went wrong. Please try again." };
   }
 }
+
+/** Server-action guard for the associate portal: identity ALWAYS comes from the session, never from form input. */
+export async function associateActor(): Promise<Actor> {
+  const { getSession } = await import("./auth");
+  const s = await getSession();
+  if (!s || s.role !== "associate") throw new ForbiddenError("Associates only");
+  const h = await headers();
+  return { id: s.userId, role: "associate", name: s.name, ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local" };
+}

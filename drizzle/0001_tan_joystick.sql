@@ -1,0 +1,1 @@
+ALTER TABLE "commission_entries" ADD COLUMN "reverses_entry_id" uuid;

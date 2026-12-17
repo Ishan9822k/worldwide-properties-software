@@ -8,6 +8,13 @@
       "when": 1797504836468,
       "tag": "0000_faithful_the_phantom",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797506800063,
+      "tag": "0001_tan_joystick",
+      "breakpoints": true
     }
   ]
 }

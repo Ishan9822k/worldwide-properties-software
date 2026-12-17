@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AlertTriangle, Clock } from "lucide-react";
 import { getDashboard } from "@/data/dashboard";
+import { balances } from "@/data/commission";
+import { getDb } from "@/db";
 import { Card, PageHeader, StatCard, EmptyState } from "@/components/ui";
 import { CollectionsChart, SalesTrendChart } from "@/components/dashboard-charts";
 import { formatINR, formatINRCompact } from "@/lib/money";
@@ -10,7 +12,7 @@ export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  const d = await getDashboard();
+  const [d, cb] = await Promise.all([getDashboard(), getDb().then((db) => balances(db))]);
   const u = d.units;
   return (
     <>
@@ -40,7 +42,7 @@ export default async function Dashboard() {
         <StatCard label="Collected this month" value={formatINRCompact(d.collectionThisMonth)} />
         <StatCard label="Outstanding dues" value={formatINRCompact(d.outstanding)} sub={`${formatINRCompact(d.overdue)} overdue`} tone={d.overdue > 0 ? "danger" : undefined} />
         <StatCard label="New leads (30d)" value={String(d.newLeads)} />
-        <StatCard label="Commission payable" value="—" sub="Available from Phase 2" />
+        <StatCard label="Commission payable" value={formatINRCompact(cb.payable)} sub={`${formatINRCompact(cb.earned)} awaiting approval`} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
