@@ -20,7 +20,7 @@ const ITEMS = [
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, adminOnly: true },
 ];
 
-export function AdminNav({ name, role, logout }: { name: string; role: string; logout: () => Promise<void> }) {
+export function AdminNav({ name, role }: { name: string; role: string; logout?: () => Promise<void> }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const items = ITEMS.filter((i) => !i.adminOnly || role === "admin");
@@ -56,8 +56,8 @@ export function AdminNav({ name, role, logout }: { name: string; role: string; l
         </div>
       </div>
       <ThemeToggle labelled className="mb-2 w-full" />
-      <form action={logout}>
-        <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-foreground"><LogOut className="size-4" /> Sign out</button>
+      <form action="/api/auth/logout" method="post">
+        <button type="submit" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-foreground"><LogOut className="size-4" /> Sign out</button>
       </form>
     </div>
   );

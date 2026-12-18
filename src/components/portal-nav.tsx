@@ -23,7 +23,7 @@ export const CUSTOMER_ITEMS: Item[] = [
 ];
 void CalendarCheck;
 
-export function PortalNav({ items, name, lang, logout }: { items: Item[]; name: string; lang: string; logout: () => Promise<void> }) {
+export function PortalNav({ items, name, lang }: { items: Item[]; name: string; lang: string; logout?: () => Promise<void> }) {
   const path = usePathname();
   const active = (i: Item) => (i.exact ? path === i.href : path.startsWith(i.href));
   return (
@@ -42,7 +42,7 @@ export function PortalNav({ items, name, lang, logout }: { items: Item[]; name: 
           {items.map((i) => <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", active(i) ? "bg-primary text-primary-fg" : "text-foreground/70 hover:bg-surface-2")}><i.icon className="size-4" aria-hidden />{tr(lang, i.key)}</Link>)}
         </nav>
         <div className="border-t border-border pt-4"><div className="mb-3 flex items-center justify-between"><p className="truncate text-sm font-medium">{name}</p></div><ThemeToggle labelled className="mb-2 w-full" />
-          <form action={logout}><button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2"><LogOut className="size-4" aria-hidden /> {tr(lang, "nav.signout")}</button></form></div>
+          <form action="/api/auth/logout" method="post"><button type="submit" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2"><LogOut className="size-4" aria-hidden /> {tr(lang, "nav.signout")}</button></form></div>
       </aside>
     </>
   );
