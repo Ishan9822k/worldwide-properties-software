@@ -127,3 +127,5 @@ Production: use your Postgres provider's PITR/daily backups (Supabase: Database 
 
 ## Known gaps (Phases 1–4)
 RLS verified only on PGlite (see above); Marathi for admin screens/PDFs/emails and a native-speaker review; real-provider testing of SMS/WhatsApp; formal accessibility audit; Playwright end-to-end tests (coverage is Vitest + manual browser checks); associate booking *requests* with admin approval; commission PDF statements (Excel only); commission list dates show entry-creation time rather than payment date; Excel import (CSV only); 2FA; forgot-password; booking-form/unit PDFs; drag-and-drop on the leads board; placeholder PWA icons.
+#   w o r l d w i d e - p r o p e r t i e s - s o f t w a r e  
+ 
