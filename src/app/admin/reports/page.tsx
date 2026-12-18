@@ -5,7 +5,7 @@ import { buildReport, isReportKey, REPORTS, type ReportKey } from "@/data/report
 import { EmptyState, PageHeader, Table, Td, Th, Input, Button, cn } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { fmtCell } from "@/lib/report-export";
+import { fmtCell } from "@/lib/report-format";
 import { todayIST } from "@/lib/format";
 
 export const metadata = { title: "Reports" };

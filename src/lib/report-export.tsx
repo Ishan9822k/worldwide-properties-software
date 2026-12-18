@@ -1,16 +1,9 @@
 import ExcelJS from "exceljs";
 import { renderToBuffer, Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import type { Col, Report } from "@/data/reports";
+import { fmtCell as fmt } from "./report-format";
 import { formatDate } from "./format";
 
-const fmt = (c: Col, v: string | number | null | undefined, pdf = false) => {
-  if (v === null || v === undefined) return "";
-  if (c.type === "money") return (pdf ? "Rs. " : "") + new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2 }).format(Number(v) / 100);
-  if (c.type === "int") return new Intl.NumberFormat("en-IN").format(Number(v));
-  if (c.type === "pct") return `${v}%`;
-  if (c.type === "date") return formatDate(String(v));
-  return String(v);
-};
 
 export async function reportXlsx(r: Report, range: { from: string; to: string }) {
   const wb = new ExcelJS.Workbook();

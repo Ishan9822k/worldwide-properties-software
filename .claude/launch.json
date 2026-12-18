@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "propertyhub", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "-p", "3100"], "port": 3100 }
+    { "name": "propertyhub", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "-p", "3100"], "port": 3100 },
+    { "name": "propertyhub-fast", "runtimeExecutable": "npx", "runtimeArgs": ["next", "start", "-p", "3101"], "port": 3101 }
   ]
 }

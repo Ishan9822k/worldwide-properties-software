@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BadgeIndianRupee, Building2, CalendarCheck, Handshake, LayoutDashboard, LogOut, Menu, Percent, ScrollText, Users, X, Target, BarChart3, Settings } from "lucide-react";
 import { cn } from "./ui";
 import { ThemeToggle } from "./theme-toggle";
+import { NavPending } from "./nav-pending";
 
 const ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -40,7 +41,7 @@ export function AdminNav({ name, role }: { name: string; role: string; logout?: 
               active ? "bg-primary text-primary-fg shadow-sm" : "text-foreground/70 hover:bg-surface-2 hover:text-foreground",
             )}
           >
-            <i.icon className="size-4" /> {i.label}
+            <i.icon className="size-4" /> {i.label}<NavPending />
           </Link>
         );
       })}

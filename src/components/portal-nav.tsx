@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Building2, CalendarCheck, Home, IndianRupee, LogOut, Network, Percent, UserCircle, Users, Briefcase } from "lucide-react";
 import { cn } from "./ui";
 import { ThemeToggle } from "./theme-toggle";
+import { NavPending } from "./nav-pending";
 import { tr, type Key } from "@/lib/i18n";
 
 type Item = { href: string; key: Key; icon: typeof Home; exact?: boolean };
@@ -39,7 +40,7 @@ export function PortalNav({ items, name, lang }: { items: Item[]; name: string; 
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-surface p-5 md:flex">
         <span className="mb-6 flex items-center gap-2 font-display text-xl"><Building2 className="size-6 text-accent" aria-hidden /> PropertyHub</span>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
-          {items.map((i) => <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", active(i) ? "bg-primary text-primary-fg" : "text-foreground/70 hover:bg-surface-2")}><i.icon className="size-4" aria-hidden />{tr(lang, i.key)}</Link>)}
+          {items.map((i) => <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", active(i) ? "bg-primary text-primary-fg" : "text-foreground/70 hover:bg-surface-2")}><i.icon className="size-4" aria-hidden />{tr(lang, i.key)}<NavPending /></Link>)}
         </nav>
         <div className="border-t border-border pt-4"><div className="mb-3 flex items-center justify-between"><p className="truncate text-sm font-medium">{name}</p></div><ThemeToggle labelled className="mb-2 w-full" />
           <form action="/api/auth/logout" method="post"><button type="submit" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface-2"><LogOut className="size-4" aria-hidden /> {tr(lang, "nav.signout")}</button></form></div>
