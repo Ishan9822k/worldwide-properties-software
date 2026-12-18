@@ -34,6 +34,7 @@ export function AdminNav({ name, role }: { name: string; role: string; logout?: 
           <Link
             key={i.href}
             href={i.href}
+            prefetch
             onClick={() => setOpen(false)}
             aria-current={active ? "page" : undefined}
             className={cn(
