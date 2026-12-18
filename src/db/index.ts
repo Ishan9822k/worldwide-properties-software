@@ -37,12 +37,16 @@ async function initRootDb(): Promise<DB> {
   if (dir !== "memory") fs.mkdirSync(dir, { recursive: true });
   // Hosted demo (e.g. Netlify): load the pre-seeded snapshot into memory. Data resets whenever the server instance restarts.
   const snap = dir === "memory" ? ["demo-snapshot/pg.tgz", "/var/task/demo-snapshot/pg.tgz"].find((p) => fs.existsSync(p)) : undefined;
+  // Cap Postgres buffer allocations in serverless memory mode (default shared_buffers is 128 MB, tight in 1024 MB Lambdas).
+  const memStartParams = dir === "memory"
+    ? [...PGlite.defaultStartParams, "-c", "shared_buffers=2MB", "-c", "work_mem=1MB", "-c", "maintenance_work_mem=4MB", "-c", "wal_buffers=512kB", "-c", "temp_buffers=1MB"]
+    : undefined;
   let client: InstanceType<typeof PGlite>;
   if (snap && process.env.DEMO_SNAPSHOT === "1") {
     const loadDataDir = new Blob([fs.readFileSync(snap)]);
-    client = new PGlite({ loadDataDir });
+    client = new PGlite({ loadDataDir, startParams: memStartParams });
   } else {
-    client = dir === "memory" ? new PGlite() : new PGlite(dir);
+    client = dir === "memory" ? new PGlite({ startParams: memStartParams }) : new PGlite(dir);
   }
   await client.waitReady;
   g.__db = drizzlePglite(client, { schema });
