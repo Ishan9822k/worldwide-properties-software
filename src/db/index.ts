@@ -32,7 +32,10 @@ async function initRootDb(): Promise<DB> {
   }
 
   const { PGlite } = await import("@electric-sql/pglite");
-  const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+  // Vercel's filesystem is read-only: with no DATABASE_URL, run the bundled demo snapshot in memory automatically.
+  const onVercel = !!process.env.VERCEL;
+  const dir = process.env.PGLITE_DIR ?? (onVercel ? "memory" : ".data/pglite");
+  const useSnapshot = process.env.DEMO_SNAPSHOT === "1" || onVercel;
   const fs = await import("node:fs");
   if (dir !== "memory") fs.mkdirSync(dir, { recursive: true });
   // Hosted demo (e.g. Netlify): load the pre-seeded snapshot into memory. Data resets whenever the server instance restarts.
@@ -42,7 +45,7 @@ async function initRootDb(): Promise<DB> {
     ? [...PGlite.defaultStartParams, "-c", "shared_buffers=2MB", "-c", "work_mem=1MB", "-c", "maintenance_work_mem=4MB", "-c", "wal_buffers=512kB", "-c", "temp_buffers=1MB"]
     : undefined;
   let client: InstanceType<typeof PGlite>;
-  if (snap && process.env.DEMO_SNAPSHOT === "1") {
+  if (snap && useSnapshot) {
     const loadDataDir = new Blob([fs.readFileSync(snap)]);
     client = new PGlite({ loadDataDir, startParams: memStartParams });
   } else {
